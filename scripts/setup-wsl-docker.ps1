@@ -1,15 +1,17 @@
-#Requires -RunAsAdministrator
-# Jalankan sebagai Administrator: memasang WSL2 + Ubuntu + Docker Engine (tanpa
-# Docker Desktop), lalu membuka Docker API hanya di loopback 127.0.0.1:2375.
-# Script ini aman dijalankan dua kali; kalau baru mengaktifkan fitur WSL, Windows
-# perlu restart dulu, lalu jalankan lagi.
+# Jalankan dari PowerShell biasa; script akan meminta elevasi (UAC) sendiri.
+# Memasang WSL2 + Ubuntu + Docker Engine (tanpa Docker Desktop), lalu membuka
+# Docker API hanya di loopback 127.0.0.1:2375. Aman dijalankan dua kali; kalau
+# baru mengaktifkan fitur WSL, Windows perlu restart dulu, lalu jalankan lagi.
 
 $ErrorActionPreference = 'Stop'
 
 $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Write-Host "Jalankan PowerShell sebagai Administrator." -ForegroundColor Red
-    exit 1
+    Write-Host "Meminta izin Administrator (UAC) ..."
+    Start-Process powershell.exe -Verb RunAs -ArgumentList @(
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', $PSCommandPath
+    )
+    exit 0
 }
 
 $rebootNeeded = $false
