@@ -25,18 +25,18 @@ type Config struct {
 	XenditSecretKey     string
 	XenditCallbackToken string
 
-	ContainerDomain   string
-	ContainerAppPort  int
-	AllowedImages     []string
-	CPURatePerHour    int64
-	MemRatePerMBHour  int64
-	BillingInterval   time.Duration
-	MinBalanceHours   int64
+	ContainerDomain  string
+	ContainerAppPort int
+	AllowedImages    []string
+	CPURatePerHour   int64
+	MemRatePerMBHour int64
+	BillingInterval  time.Duration
+	MinBalanceHours  int64
 
-	AIBaseURL   string
-	AIAPIKey    string
-	AIModel     string
-	AITimeout   time.Duration
+	AIBaseURL string
+	AIAPIKey  string
+	AIModel   string
+	AITimeout time.Duration
 }
 
 func Load() Config {

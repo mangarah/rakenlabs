@@ -8,11 +8,11 @@ import (
 )
 
 var (
-	ErrWalletNotFound     = errors.New("wallet not found")
-	ErrInsufficientFunds  = errors.New("insufficient balance")
-	ErrPaymentNotFound    = errors.New("payment not found")
-	ErrAmountMismatch     = errors.New("webhook amount does not match payment")
-	ErrValidation         = errors.New("validation error")
+	ErrWalletNotFound    = errors.New("wallet not found")
+	ErrInsufficientFunds = errors.New("insufficient balance")
+	ErrPaymentNotFound   = errors.New("payment not found")
+	ErrAmountMismatch    = errors.New("webhook amount does not match payment")
+	ErrValidation        = errors.New("validation error")
 )
 
 type Wallet struct {

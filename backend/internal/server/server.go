@@ -4,12 +4,15 @@ import (
 	"context"
 	"time"
 
+	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/rakenlabs/backend/internal/auth"
 	"github.com/rakenlabs/backend/internal/config"
+	"github.com/rakenlabs/backend/internal/container"
 	"github.com/rakenlabs/backend/internal/payment"
 	"github.com/rakenlabs/backend/internal/wallet"
 )
@@ -24,6 +27,13 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 		BodyLimit:             1 << 20,
 	})
 
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     cfg.AppURL,
+		AllowCredentials: true,
+		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
+		AllowMethods:     "GET, POST, DELETE, OPTIONS",
+	}))
+
 	app.Get("/healthz", func(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
 		defer cancel()
@@ -34,6 +44,14 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "degraded", "redis": err.Error()})
 		}
 		return c.JSON(fiber.Map{"status": "ok"})
+	})
+
+	// Public pricing so the deploy form can estimate cost before submitting.
+	app.Get("/pricing/containers", func(c *fiber.Ctx) error {
+		return c.JSON(fiber.Map{
+			"cpu_hour":    cfg.CPURatePerHour,
+			"mem_mb_hour": cfg.MemRatePerMBHour,
+		})
 	})
 
 	authSvc := auth.NewService(
@@ -58,11 +76,44 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 
 	app.Post("/webhooks/payment/:provider", walletHandler.Webhook)
 
+	rt, err := container.NewDockerRuntime()
+	if err != nil {
+		rt = nil // deploy/stop return 502 until Docker is reachable
+	}
+	containerSvc := container.NewService(container.NewRepo(db), walletSvc, rt, container.ServiceConfig{
+		Domain:           cfg.ContainerDomain,
+		AppPort:          cfg.ContainerAppPort,
+		AllowedImages:    cfg.AllowedImages,
+		CPURatePerHour:   cfg.CPURatePerHour,
+		MemRatePerMBHour: cfg.MemRatePerMBHour,
+		MinBalanceHours:  cfg.MinBalanceHours,
+	})
+	containerHandler := container.NewHandler(containerSvc)
+
 	// Authenticated routes are registered from here on.
 	guarded := app.Group("", authSvc.Middleware())
 	guarded.Get("/wallet", walletHandler.Get)
 	guarded.Post("/wallet/topup", walletHandler.Topup)
 	guarded.Get("/wallet/ledger", walletHandler.Ledger)
+
+	guarded.Get("/containers", containerHandler.List)
+	guarded.Post("/containers", containerHandler.Deploy)
+	guarded.Get("/containers/:id", containerHandler.Get)
+	guarded.Post("/containers/:id/stop", containerHandler.Stop)
+	guarded.Post("/containers/:id/start", containerHandler.Start)
+	guarded.Delete("/containers/:id", containerHandler.Delete)
+	guarded.Get("/containers/:id/logs",
+		func(c *fiber.Ctx) error {
+			if websocket.IsWebSocketUpgrade(c) {
+				return c.Next()
+			}
+			return fiber.ErrUpgradeRequired
+		},
+		websocket.New(containerHandler.LogsWS, websocket.Config{
+			Subprotocols: []string{"bearer"},
+			Origins:      []string{cfg.AppURL, "http://localhost:3000"},
+		}),
+	)
 
 	return app
 }
