@@ -28,6 +28,10 @@ func main() {
 		os.Exit(1)
 	}
 	defer db.Close()
+	if err := database.Migrate(ctx, db); err != nil {
+		log.Error("migrate", "err", err)
+		os.Exit(1)
+	}
 
 	redisOpt, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
