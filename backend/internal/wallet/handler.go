@@ -28,7 +28,7 @@ func (h *Handler) Get(c *fiber.Ctx) error {
 	if err != nil {
 		return httpx.Internal(c, "gagal mengambil wallet")
 	}
-	return c.JSON(w)
+	return c.JSON(fiber.Map{"balance": w.Balance, "currency": w.Currency})
 }
 
 func (h *Handler) Topup(c *fiber.Ctx) error {
@@ -36,19 +36,22 @@ func (h *Handler) Topup(c *fiber.Ctx) error {
 		Amount int64 `json:"amount"`
 	}
 	if err := c.BodyParser(&req); err != nil {
-		return httpx.BadRequest(c, "invalid_body", "body JSON tidak valid")
+		return httpx.BadRequest(c, "body JSON tidak valid")
 	}
 	res, err := h.svc.Topup(c.Context(), httpx.UserID(c), req.Amount)
 	if errors.Is(err, ErrValidation) {
-		return httpx.BadRequest(c, "validation_error", strings.TrimPrefix(err.Error(), ErrValidation.Error()+": "))
+		return httpx.BadRequest(c, strings.TrimPrefix(err.Error(), ErrValidation.Error()+": "))
 	}
 	if errors.Is(err, payment.ErrNotConfigured) {
-		return httpx.Error(c, fiber.StatusServiceUnavailable, "payment_unavailable", "payment gateway belum dikonfigurasi")
+		return httpx.Error(c, fiber.StatusServiceUnavailable, "payment gateway belum dikonfigurasi")
 	}
 	if err != nil {
-		return httpx.Error(c, fiber.StatusBadGateway, "payment_failed", "gagal membuat transaksi pembayaran")
+		return httpx.Error(c, fiber.StatusBadGateway, "gagal membuat transaksi pembayaran")
 	}
-	return c.Status(fiber.StatusCreated).JSON(res)
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+		"payment_id":   res.PaymentID,
+		"redirect_url": res.RedirectURL,
+	})
 }
 
 func (h *Handler) Ledger(c *fiber.Ctx) error {
@@ -58,7 +61,7 @@ func (h *Handler) Ledger(c *fiber.Ctx) error {
 	if err != nil {
 		return httpx.Internal(c, "gagal mengambil ledger")
 	}
-	return c.JSON(page)
+	return c.JSON(page.Items)
 }
 
 func (h *Handler) Webhook(c *fiber.Ctx) error {
@@ -81,7 +84,7 @@ func (h *Handler) Webhook(c *fiber.Ctx) error {
 	case errors.Is(err, ErrPaymentNotFound):
 		return httpx.NotFound(c, "payment tidak ditemukan")
 	case errors.Is(err, ErrAmountMismatch):
-		return httpx.BadRequest(c, "amount_mismatch", "nominal webhook tidak sesuai")
+		return httpx.BadRequest(c, "nominal webhook tidak sesuai")
 	case err != nil:
 		return httpx.Internal(c, "gagal memproses webhook")
 	}
