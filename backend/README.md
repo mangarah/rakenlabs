@@ -14,6 +14,13 @@ go run ./cmd/worker     # billing sweep every minute (15 min billing periods)
 
 API listens on `:8080`. `GET /healthz` checks Postgres and Redis.
 
+On Windows without Docker Desktop, run `scripts/setup-wsl-docker.ps1` (as Admin) to
+get Docker Engine in WSL2, then start the databases from WSL:
+
+```powershell
+wsl -d Ubuntu -u root -- bash -c "cd /mnt/d/rakenlabs && docker compose up -d postgres redis"
+```
+
 Payment: with `MIDTRANS_SERVER_KEY` empty the backend runs a local mock provider
 (redirect URL `/payment/mock/<id>`). To simulate its webhook, sign the raw body with
 HMAC-SHA256 using `JWT_SECRET` and send header `X-Mock-Signature: <hex>` to
