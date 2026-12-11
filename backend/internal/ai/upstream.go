@@ -1,0 +1,69 @@
+package ai
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"time"
+)
+
+// OpenAICompat talks to any OpenAI-compatible chat completions endpoint
+// (OpenAI, Groq, Ollama /v1, llama.cpp server, ...).
+type OpenAICompat struct {
+	BaseURL string
+	APIKey  string
+	Client  *http.Client
+}
+
+func NewOpenAICompat(baseURL, apiKey string, timeout time.Duration) *OpenAICompat {
+	return &OpenAICompat{
+		BaseURL: baseURL,
+		APIKey:  apiKey,
+		Client:  &http.Client{Timeout: timeout},
+	}
+}
+
+func (o *OpenAICompat) Complete(ctx context.Context, model, prompt string, maxTokens int) (string, int64, error) {
+	body, _ := json.Marshal(map[string]any{
+		"model": model,
+		"messages": []map[string]string{
+			{"role": "user", "content": prompt},
+		},
+		"max_tokens": maxTokens,
+	})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, o.BaseURL+"/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return "", 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if o.APIKey != "" {
+		req.Header.Set("Authorization", "Bearer "+o.APIKey)
+	}
+	res, err := o.Client.Do(req)
+	if err != nil {
+		return "", 0, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		return "", 0, fmt.Errorf("upstream status %d", res.StatusCode)
+	}
+	var out struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+		Usage struct {
+			TotalTokens int64 `json:"total_tokens"`
+		} `json:"usage"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		return "", 0, err
+	}
+	if len(out.Choices) == 0 {
+		return "", 0, fmt.Errorf("upstream returned no choices")
+	}
+	return out.Choices[0].Message.Content, out.Usage.TotalTokens, nil
+}

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/rakenlabs/backend/internal/ai"
 	"github.com/rakenlabs/backend/internal/auth"
 	"github.com/rakenlabs/backend/internal/config"
 	"github.com/rakenlabs/backend/internal/container"
@@ -90,6 +91,13 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	})
 	containerHandler := container.NewHandler(containerSvc)
 
+	var upstream ai.Upstream
+	if cfg.AIBaseURL != "" {
+		upstream = ai.NewOpenAICompat(cfg.AIBaseURL, cfg.AIAPIKey, cfg.AITimeout)
+	}
+	aiSvc := ai.NewService(ai.NewRepo(db), walletSvc, upstream)
+	aiHandler := ai.NewHandler(aiSvc)
+
 	// Authenticated routes are registered from here on.
 	guarded := app.Group("", authSvc.Middleware())
 	guarded.Get("/wallet", walletHandler.Get)
@@ -114,6 +122,10 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 			Origins:      []string{cfg.AppURL, "http://localhost:3000"},
 		}),
 	)
+
+	guarded.Get("/ai/products", aiHandler.Products)
+	guarded.Post("/ai/:product_id/complete", aiHandler.Complete)
+	guarded.Get("/ai/usage", aiHandler.Usage)
 
 	return app
 }
