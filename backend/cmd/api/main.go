@@ -18,6 +18,10 @@ import (
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cfg := config.Load()
+	if err := cfg.ValidateDomains(); err != nil {
+		log.Error("domain config", "err", err)
+		os.Exit(1)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

@@ -26,6 +26,15 @@ The request/response shapes follow `../CHANGELOG.md`. Auth uses an httpOnly
 full hostname in `subdomain` (`<name>-<short-id>.<CONTAINER_DOMAIN>`) and Traefik
 labels so a reverse proxy can route it.
 
+## CSRF and domains
+
+Every unsafe request (`POST`/`DELETE`) and WebSocket upgrade must carry an `Origin`
+listed in `ALLOWED_ORIGINS` (defaults to `APP_URL`); payment webhooks are exempt.
+`CONTAINER_DOMAIN` must use a different registrable domain than `APP_URL`
+(production: dashboard `rakenlabas.com`, containers `rakenlabas.app`); startup
+refuses same-site setups. `*.localhost` is allowed for local development. The
+access cookie is host-only, so it is never sent to container hosts.
+
 WebSocket logs: client sends `Sec-WebSocket-Protocol: bearer, <access_token>`, server
 answers with `bearer`; frames are `{"log_line": "...", "created_at": "..."}`.
 

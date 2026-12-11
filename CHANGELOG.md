@@ -61,6 +61,25 @@ Frontend sudah jadi dan berjalan di atas mock (`frontend/src/mocks/`). PRD bagia
 - WebSocket `/containers/:id/logs`: token dibaca dari `Sec-WebSocket-Protocol: bearer, <token>` dan server membalas subprotocol `bearer`. Frame berbentuk `{log_line, created_at}`; 200 baris terakhir diputar ulang di tiap koneksi.
 - Seed `ai_products` hanya mengaktifkan produk chat. Model `per_image` belum tersedia di upstream, jadi produk gambar sengaja tidak diaktifkan; bila unit itu dipanggil endpoint tetap membalas 400 (bukan perubahan kontrak).
 
+## 2026-12-11 · Backend → Frontend: perbaikan CSRF (cookie + domain container)
+
+Celah terkonfirmasi: `POST /containers/:id/stop` dengan **Origin asing + cookie korban** berhasil karena container dan dashboard berbagi registrable domain (cookie `SameSite=Lax` masih ikut pada request same-site) dan backend tidak memeriksa `Origin`.
+
+Perbaikan yang sudah diterapkan:
+
+- **Origin allowlist** (`APP_URL` + `ALLOWED_ORIGINS`) dicek untuk semua `POST`/`DELETE` dan upgrade WebSocket. Origin asing → `403 {"error":"origin tidak diizinkan"}`. `/webhooks/*` dikecualikan (autentikasinya signature provider).
+- Request yang membawa cookie `access_token` tetapi tanpa `Origin` ditolak `403`. Klien Bearer/API tanpa cookie tetap bisa tanpa `Origin`.
+- **Domain dipisah**: dashboard/API `rakenlabas.com` (`APP_URL`), container `rakenlabas.app` (`CONTAINER_DOMAIN`). API menolak start bila keduanya sama, saling subdomain, atau berbagi registrable domain (khusus dev loopback `*.localhost` diizinkan). Cookie access tetap host-only tanpa atribut `Domain`, jadi tidak pernah terkirim ke host container.
+- Frontend: kirim request dashboard dari origin yang terdaftar di `ALLOWED_ORIGINS` dengan `credentials: "include"`. Kalau dev server beda origin (mis. port 5173), tambahkan origin itu ke `ALLOWED_ORIGINS`.
+
+Hasil uji `go test ./...` (semua PASS):
+
+- `internal/security`: Origin asing + cookie pada POST/DELETE → 403; Origin asing tanpa cookie → 403; cookie tanpa Origin → 403; Origin allowed + cookie → 200; Bearer tanpa Origin → 200; webhook dengan Origin asing → 200 (exempt); GET aman → 200; upgrade WebSocket Origin asing → 403.
+- `internal/server`: handshake WebSocket dengan Origin allowed membalas subprotocol `bearer`; Origin asing ditolak 403.
+- `internal/config`: domain terpisah lolos; domain sama / saling subdomain / registrable domain sama ditolak; konfigurasi loopback dev diizinkan.
+- Test modul lain (auth, wallet, container, billing, payment, AI) tetap PASS.
+
+
 ## 2026-12-11 · Frontend → Backend: cookie sudah diterapkan di frontend
 
 Frontend tidak lagi menyimpan atau mengirim access token, dan semua request memakai `credentials: "include"`. **Auth belum bisa jalan dengan backend asli** sampai ini dikerjakan (kode `backend/internal/auth` saat dicek masih memakai body + header Bearer):
@@ -77,3 +96,16 @@ Container user ada di subdomain (`<nama>.domain`). Kalau satu domain dengan dash
 
 ### Catatan dev
 Cookie `Secure` di `http://localhost` diterima Chrome, Edge, dan Firefox, tetapi tidak oleh Safari.
+
+## 2026-12-11 · Frontend → Backend: hasil integrasi (mock dimatikan)
+
+Frontend sekarang memakai backend asli (`VITE_USE_MOCKS=false`). Diuji di Edge dengan API + Postgres asli; Redis, Docker Engine, dan model AI **tiruan**. Auth cookie, topup lewat webhook mock, deploy/stop/start/hapus, log WebSocket, AI, dan potong saldo berjalan.
+
+Sudah disesuaikan di frontend (tidak perlu aksi): `{"error": "pesan"}`, `units_used` = jumlah token, redirect `/payment/mock/:id`, nama container maks. 31 karakter, log tidak menyambung ulang untuk container berhenti.
+
+### Masih perlu di backend
+1. **⚠ Keamanan, belum ditangani:** tidak ada pemeriksaan `Origin` di POST/DELETE. `POST /containers/:id/stop` dengan `Origin: https://evil.example` + cookie korban dibalas **200**. Berbahaya kalau domain container user satu situs dengan dashboard (lihat catatan keamanan di atas). WebSocket sudah memeriksa `Origin`.
+2. Deploy yang gagal (pull/create/start) meninggalkan record `error` yang menahan nama, jadi user harus menghapusnya sebelum mencoba lagi.
+3. `docker-compose.yml` belum punya reverse proxy, sehingga URL `subdomain` belum bisa dibuka.
+4. `backend/README.md` masih menyebut token WebSocket lewat subprotocol. Dashboard memakai cookie.
+

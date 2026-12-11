@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gofiber/contrib/websocket"
@@ -15,6 +16,7 @@ import (
 	"github.com/rakenlabs/backend/internal/config"
 	"github.com/rakenlabs/backend/internal/container"
 	"github.com/rakenlabs/backend/internal/payment"
+	"github.com/rakenlabs/backend/internal/security"
 	"github.com/rakenlabs/backend/internal/wallet"
 )
 
@@ -29,11 +31,14 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	})
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     cfg.AppURL,
+		AllowOrigins:     strings.Join(cfg.AllowedOrigins, ","),
 		AllowCredentials: true,
 		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
 		AllowMethods:     "GET, POST, DELETE, OPTIONS",
 	}))
+	// Must be before auth so a cross-site request never reaches a handler with
+	// the victim's cookie.
+	app.Use(security.OriginGuard(cfg.AllowedOrigins, auth.AccessCookieName))
 
 	app.Get("/healthz", func(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
