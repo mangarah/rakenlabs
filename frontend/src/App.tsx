@@ -9,7 +9,6 @@ import { ModelsPage } from './pages/ai/ModelsPage'
 import { QuickStartPage } from './pages/ai/QuickStartPage'
 import { UsagePage } from './pages/ai/UsagePage'
 import { AuthPage } from './pages/AuthPage'
-import { LegalPage } from './pages/LegalPage'
 import { AplikasiPage } from './pages/AplikasiPage'
 import { ResourcePage } from './pages/ResourcePage'
 import { RESOURCES } from './pages/resources'
@@ -47,9 +46,6 @@ export function App() {
           }
         />
       )}
-      {(['faq', 'refund', 'syarat-ketentuan', 'kontak'] as const).map((s) => (
-        <Route key={s} path={`/${s}`} element={<LegalPage slug={s} />} />
-      ))}
       <Route element={<Layout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/topup" element={<TopupPage />} />
