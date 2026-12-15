@@ -92,6 +92,24 @@ Webhook Midtrans: set Notification URL ke
 `https://api.rakenlabas.com/webhooks/payment/midtrans` (endpoint ini dikecualikan
 dari Origin check karena diverifikasi lewat signature).
 
+### Alternatif ingress: Cloudflare Tunnel
+
+Kalau port 80/443 di VPS sudah dipakai stack lain (jangan dihentikan), lewati
+service `traefik` dan pakai tunnel:
+
+```dotenv
+CLOUDFLARE_TUNNEL_TOKEN=<token dari Zero Trust -> Networks -> Tunnels>
+```
+
+```bash
+docker compose -f docker-compose.prod.yml up -d postgres redis api worker cloudflared
+```
+
+Di dashboard Cloudflare, tambahkan Public Hostname pada tunnel tersebut:
+`api.<domain>` → `http://api:8080`. TLS diterminasi Cloudflare, jadi cookie
+`Secure` tetap bekerja dan `Origin` frontend harus ada di `ALLOWED_ORIGINS`.
+
+
 ## 4. Frontend
 
 Deploy `frontend/` terpisah (Vercel/Netlify/nginx) dengan:

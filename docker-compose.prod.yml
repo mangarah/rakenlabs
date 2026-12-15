@@ -28,10 +28,23 @@ services:
     networks:
       - edge
 
+  # Optional ingress used when ports 80/443 already belong to another stack.
+  # Set CLOUDFLARE_TUNNEL_TOKEN in .env; routes are managed in the Cloudflare
+  # dashboard (e.g. api.<domain> -> http://api:8080).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - api
+    networks:
+      - default
+
   api:
     build: ./backend
-    restart: unless-stopped
-    env_file:
+    restart: unless-stopped    env_file:
       - path: .env
         required: false
     environment:
