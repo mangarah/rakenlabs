@@ -50,7 +50,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           </button>
         </form>
         <p className="mt-3 text-center text-sm">
-          <Link className="text-indigo-700 underline" to={isRegister ? '/login' : '/register'}>
+          <Link className="text-accent underline" to={isRegister ? '/login' : '/register'}>
             {isRegister ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}
           </Link>
         </p>

@@ -19,8 +19,8 @@ export function ContainerDetailPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/containers" className="text-sm text-indigo-700 underline">
-        ← Semua container
+      <Link to="/pod" className="text-sm text-accent underline">
+        ← Semua pod
       </Link>
       {container.isPending && <Loading />}
       <ErrorText error={container.error} />
@@ -30,13 +30,13 @@ export function ContainerDetailPage() {
             <h1 className="flex items-center gap-2 text-xl font-bold">
               {c.name} <StatusBadge status={c.status} />
             </h1>
-            <ContainerActions container={c} onDeleted={() => navigate('/containers')} />
+            <ContainerActions container={c} onDeleted={() => navigate('/pod')} />
           </div>
           <Card title="Detail">
             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
               <dt className="text-slate-500">URL</dt>
               <dd>
-                <a className="text-indigo-700 underline" href={`https://${c.subdomain}`} target="_blank" rel="noreferrer">
+                <a className="text-accent underline" href={`https://${c.subdomain}`} target="_blank" rel="noreferrer">
                   {c.subdomain}
                 </a>
               </dd>

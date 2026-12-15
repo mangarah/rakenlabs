@@ -18,7 +18,7 @@ export function PaymentMockPage() {
               <code className="mt-1 block break-all rounded-md bg-slate-100 p-2">node scripts/pay-mock.mjs {paymentId}</code>
             </p>
           )}
-          <Link className="text-indigo-700 underline" to="/dashboard">
+          <Link className="text-accent underline" to="/dashboard">
             Kembali ke dashboard
           </Link>
         </div>

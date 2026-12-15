@@ -88,3 +88,18 @@ test('deploy, stop, hapus, dan pemakaian AI memotong saldo', async () => {
   expect(await balance()).toBe(100_000 - cost)
   await expect(api('/ai/usage')).resolves.toHaveLength(1)
 })
+
+test('chat memotong saldo dan tersimpan; API key tampil sekali dan bisa dicabut', async () => {
+  await login()
+  const chat = await api<{ id: string }>('/ai/chats', { method: 'POST', body: {} })
+  const sent = await api<{ message: { cost: number; role: string }; chat: { title: string } }>(`/ai/chats/${chat.id}/messages`, { method: 'POST', body: { prompt: 'halo dunia' } })
+  expect(sent.chat.title).toBe('halo dunia')
+  expect(await balance()).toBe(100_000 - sent.message.cost)
+  await expect(api<{ messages: unknown[] }>(`/ai/chats/${chat.id}`)).resolves.toMatchObject({ messages: [{ role: 'user' }, { role: 'assistant' }] })
+
+  const created = await api<{ id: string; key: string }>('/api-keys', { method: 'POST', body: { name: 'n8n' } })
+  expect(created.key).toMatch(/^rl_/)
+  expect(JSON.stringify(await api('/api-keys'))).not.toContain(created.key)
+  await api(`/api-keys/${created.id}`, { method: 'DELETE' })
+  await expect(api('/api-keys')).resolves.toMatchObject([{ name: 'n8n', revoked_at: expect.any(String) }])
+})

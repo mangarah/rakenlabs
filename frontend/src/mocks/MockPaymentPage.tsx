@@ -34,7 +34,7 @@ export default function MockPaymentPage() {
         ) : (
           <p className="text-sm">
             Transaksi tidak ditemukan atau sudah selesai.{' '}
-            <a className="text-indigo-700 underline" href="/dashboard">
+            <a className="text-accent underline" href="/dashboard">
               Kembali
             </a>
           </p>

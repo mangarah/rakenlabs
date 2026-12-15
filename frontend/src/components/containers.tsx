@@ -42,10 +42,10 @@ export function ContainerActions({ container, onDeleted }: { container: Containe
           </button>
         )}
         <button
-          className={`${secondaryClass} text-red-700`}
+          className={`${secondaryClass} text-danger`}
           disabled={action.isPending}
           onClick={() => {
-            if (window.confirm(`Hapus container "${container.name}"? Tindakan ini tidak bisa dibatalkan.`)) {
+            if (window.confirm(`Hapus pod "${container.name}"? Tindakan ini tidak bisa dibatalkan.`)) {
               action.mutate('delete')
             }
           }}

@@ -1,5 +1,5 @@
 // "Database" mock, disimpan di localStorage supaya bertahan setelah redirect pembayaran.
-import type { AiProduct, AiUsage, Container, LedgerEntry, User } from '../api/types'
+import type { AiProduct, AiUsage, ApiKey, Chat, ChatMessage, Container, LedgerEntry, User } from '../api/types'
 
 export type Payment = { id: string; user_id: string; amount: number; status: 'pending' | 'paid' | 'failed' }
 type Db = {
@@ -9,6 +9,9 @@ type Db = {
   payments: Payment[]
   containers: (Container & { user_id: string })[]
   usage: (AiUsage & { user_id: string })[]
+  chats: (Chat & { user_id: string })[]
+  messages: ChatMessage[]
+  apiKeys: (ApiKey & { user_id: string })[]
 }
 
 const KEY = 'rakenlabs.mockdb'
@@ -45,12 +48,17 @@ function seed(): Db {
       },
     ],
     usage: [],
+    chats: [],
+    messages: [],
+    apiKeys: [],
   }
 }
 
 export function load(): Db {
   const saved = localStorage.getItem(KEY)
-  return saved ? (JSON.parse(saved) as Db) : seed()
+  // Data lama (sebelum ada chat/API key) tidak punya field baru.
+  const db = saved ? (JSON.parse(saved) as Db) : seed()
+  return { ...db, chats: db.chats ?? [], messages: db.messages ?? [], apiKeys: db.apiKeys ?? [] }
 }
 
 export const save = (db: Db) => localStorage.setItem(KEY, JSON.stringify(db))

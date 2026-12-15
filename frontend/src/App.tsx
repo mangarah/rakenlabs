@@ -1,62 +1,28 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
-import { api } from './api/client'
-import { getSession, setSession, useSession } from './api/session'
-import { Loading, secondaryClass } from './components/ui'
-import { AiPage } from './pages/AiPage'
+import { Navigate, Route, Routes } from 'react-router'
+import { Layout } from './components/Layout'
+import { Loading } from './components/ui'
+import { GROUPS } from './nav'
+import { AiLayout } from './pages/ai/AiLayout'
+import { ApiKeysPage } from './pages/ai/ApiKeysPage'
+import { ChatPage } from './pages/ai/ChatPage'
+import { ModelsPage } from './pages/ai/ModelsPage'
+import { QuickStartPage } from './pages/ai/QuickStartPage'
+import { UsagePage } from './pages/ai/UsagePage'
 import { AuthPage } from './pages/AuthPage'
+import { ComingSoonPage } from './pages/ComingSoonPage'
 import { ContainerDetailPage } from './pages/ContainerDetailPage'
 import { ContainersPage } from './pages/ContainersPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DeployPage } from './pages/DeployPage'
 import { PaymentMockPage } from './pages/PaymentMockPage'
+import { TopupPage } from './pages/TopupPage'
 
 // Halaman "gateway sandbox" palsu, hanya ada saat mock aktif.
 const MockPaymentPage =
   import.meta.env.VITE_USE_MOCKS === 'true' ? lazy(() => import('./mocks/MockPaymentPage')) : null
 
-function logout() {
-  const session = getSession()
-  if (session) {
-    // Best effort: sesi lokal tetap dibuang walau server tidak terjangkau.
-    api('/auth/logout', { method: 'POST', body: { refresh_token: session.refresh_token } }).catch(() => {})
-  }
-  setSession(null)
-}
-
-function ProtectedLayout() {
-  const session = useSession()
-  if (!session) return <Navigate to="/login" replace />
-
-  const link = ({ isActive }: { isActive: boolean }) =>
-    `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-indigo-50 text-indigo-700' : 'hover:bg-slate-100'}`
-
-  return (
-    <>
-      <header className="border-b border-slate-200 bg-white">
-        <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 py-3">
-          <span className="mr-4 font-bold">Rakenlabs</span>
-          <NavLink to="/dashboard" className={link}>
-            Dashboard
-          </NavLink>
-          <NavLink to="/containers" className={link}>
-            Container
-          </NavLink>
-          <NavLink to="/ai" className={link}>
-            Marketplace AI
-          </NavLink>
-          <span className="ml-auto text-sm text-slate-500">{session.user.email}</span>
-          <button className={secondaryClass} onClick={logout}>
-            Keluar
-          </button>
-        </nav>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 py-6">
-        <Outlet />
-      </main>
-    </>
-  )
-}
+const soon = GROUPS.flatMap((g) => g.items).filter((i) => i.soon)
 
 export function App() {
   return (
@@ -75,12 +41,24 @@ export function App() {
           }
         />
       )}
-      <Route element={<ProtectedLayout />}>
+      <Route element={<Layout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/containers" element={<ContainersPage />} />
-        <Route path="/containers/new" element={<DeployPage />} />
-        <Route path="/containers/:id" element={<ContainerDetailPage />} />
-        <Route path="/ai" element={<AiPage />} />
+        <Route path="/topup" element={<TopupPage />} />
+        <Route path="/obrolan/:chatId?" element={<ChatPage base="/obrolan" />} />
+        <Route path="/ai" element={<AiLayout />}>
+          <Route index element={<Navigate to="quick-start" replace />} />
+          <Route path="quick-start" element={<QuickStartPage />} />
+          <Route path="chat/:chatId?" element={<ChatPage base="/ai/chat" />} />
+          <Route path="usage" element={<UsagePage />} />
+          <Route path="models" element={<ModelsPage />} />
+          <Route path="keys" element={<ApiKeysPage />} />
+        </Route>
+        <Route path="/pod" element={<ContainersPage />} />
+        <Route path="/pod/new" element={<DeployPage />} />
+        <Route path="/pod/:id" element={<ContainerDetailPage />} />
+        {soon.map((item) => (
+          <Route key={item.to} path={item.to} element={<ComingSoonPage item={item} />} />
+        ))}
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

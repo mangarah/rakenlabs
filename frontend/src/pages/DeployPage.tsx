@@ -25,7 +25,7 @@ export function DeployPage() {
     mutationFn: () => api<Container>('/containers', { method: 'POST', body: form }),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['containers'] })
-      navigate(`/containers/${encodeURIComponent(created.id)}`)
+      navigate(`/pod/${encodeURIComponent(created.id)}`)
     },
   })
   const submit = (e: FormEvent) => {
@@ -36,7 +36,7 @@ export function DeployPage() {
 
   return (
     <div className="max-w-lg space-y-4">
-      <h1 className="text-xl font-bold">Deploy container baru</h1>
+      <h1 className="text-xl font-bold">Deploy pod baru</h1>
       <Card>
         <form onSubmit={submit} className="space-y-3">
           <Field label="Nama (jadi subdomain: huruf kecil, angka, tanda -)">

@@ -75,12 +75,12 @@ export function LogViewer({ containerId, running }: { containerId: string; runni
           const el = e.currentTarget
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 20
         }}
-        className="h-80 overflow-auto rounded-md bg-slate-900 p-3 text-xs leading-5 text-slate-100"
+        className="h-80 overflow-auto rounded-md bg-[#0b1120] p-3 text-xs leading-5 text-[#e2e8f0]"
       >
         {lines.length === 0 && 'Belum ada log.'}
         {lines.map((line, i) => (
           <div key={i}>
-            <span className="text-slate-400">{new Date(line.created_at).toLocaleTimeString('id-ID')} </span>
+            <span className="text-[#94a3b8]">{new Date(line.created_at).toLocaleTimeString('id-ID')} </span>
             {line.log_line}
           </div>
         ))}

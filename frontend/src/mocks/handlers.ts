@@ -27,7 +27,7 @@ type Ctx = { db: ReturnType<typeof load>; userId: string; params: PathParams; bo
 
 /** Handler yang butuh login; perubahan db disimpan otomatis. */
 const authed =
-  (handler: (ctx: Ctx) => Response): HttpResponseResolver =>
+  (handler: (ctx: Ctx, request: Request) => Response): HttpResponseResolver =>
   async ({ request, params, cookies }) => {
     const [kind, userId, expires] = cookies.access_token?.split('.') ?? []
     const body = await readBody(request)
@@ -36,7 +36,7 @@ const authed =
     if (kind !== 'access' || Number(expires) < Date.now() || !db.users.some((u) => u.id === userId)) {
       return fail(401, 'Sesi tidak valid')
     }
-    const response = handler({ db, userId, params, body })
+    const response = handler({ db, userId, params, body }, request)
     save(db)
     return response
   }
@@ -191,6 +191,83 @@ export const handlers = [
     client.addEventListener('close', () => clearInterval(timer))
   }),
 
+  http.get(
+    url('/ai/chats'),
+    authed(({ db, userId }, request) => {
+      const q = (new URL(request.url).searchParams.get('q') ?? '').toLowerCase()
+      const mine = db.chats.filter((c) => c.user_id === userId && c.title.toLowerCase().includes(q))
+      return HttpResponse.json(mine.sort((a, b) => b.updated_at.localeCompare(a.updated_at)))
+    }),
+  ),
+  http.post(
+    url('/ai/chats'),
+    authed(({ db, userId, body }) => {
+      const chat = { id: id(), user_id: userId, title: 'New chat', ai_product_id: (body.ai_product_id as string) || null, created_at: now(), updated_at: now() }
+      db.chats.push(chat)
+      return HttpResponse.json(chat, { status: 201 })
+    }),
+  ),
+  http.get(
+    url('/ai/chats/:id'),
+    authed(({ db, userId, params }) => {
+      const chat = db.chats.find((c) => c.id === params.id && c.user_id === userId)
+      return chat ? HttpResponse.json({ chat, messages: db.messages.filter((m) => m.chat_id === chat.id) }) : fail(404, 'chat tidak ditemukan')
+    }),
+  ),
+  http.delete(
+    url('/ai/chats/:id'),
+    authed(({ db, userId, params }) => {
+      const i = db.chats.findIndex((c) => c.id === params.id && c.user_id === userId)
+      if (i < 0) return fail(404, 'chat tidak ditemukan')
+      db.chats.splice(i, 1)
+      db.messages = db.messages.filter((m) => m.chat_id !== params.id)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  ),
+  http.post(
+    url('/ai/chats/:id/messages'),
+    authed(({ db, userId, params, body }) => {
+      const chat = db.chats.find((c) => c.id === params.id && c.user_id === userId)
+      const prompt = String(body.prompt ?? '').trim()
+      if (!chat) return fail(404, 'chat tidak ditemukan')
+      if (!prompt) return fail(400, 'prompt wajib diisi')
+      const product = PRODUCTS.find((p) => p.id === chat.ai_product_id) ?? PRODUCTS[0]
+      const units_used = Math.ceil(prompt.length / 4) + 50
+      const cost = Math.max(1, Math.ceil((units_used * product.price_per_unit) / 1000))
+      if (balanceOf(db, userId) < cost) return fail(402, 'saldo tidak cukup. Topup dulu.')
+      const request_id = id()
+      db.usage.push({ id: id(), user_id: userId, ai_product_id: product.id, units_used, cost, request_id, created_at: now() })
+      db.ledger.push({ id: id(), user_id: userId, amount: -cost, type: 'ai_usage', reference_id: request_id, created_at: now() })
+      db.messages.push({ id: id(), chat_id: chat.id, role: 'user', content: prompt, units_used: 0, cost: 0, created_at: now() })
+      const message = { id: id(), chat_id: chat.id, role: 'assistant' as const, content: `Jawaban mock dari ${product.name}: "${prompt}"`, units_used, cost, created_at: now() }
+      db.messages.push(message)
+      if (chat.title === 'New chat') chat.title = prompt.slice(0, 40)
+      chat.updated_at = now()
+      return HttpResponse.json({ chat, message })
+    }),
+  ),
+  http.get(url('/api-keys'), authed(({ db, userId }) => HttpResponse.json(db.apiKeys.filter((k) => k.user_id === userId).map(({ user_id: _, ...k }) => k)))),
+  http.post(
+    url('/api-keys'),
+    authed(({ db, userId, body }) => {
+      const name = String(body.name ?? '').trim()
+      if (!name) return fail(400, 'nama key wajib diisi')
+      const key = `rl_${id().replaceAll('-', '')}`
+      const record = { id: id(), user_id: userId, name, prefix: key.slice(0, 8), created_at: now(), last_used_at: null, revoked_at: null }
+      db.apiKeys.push(record)
+      return HttpResponse.json({ id: record.id, name, prefix: record.prefix, created_at: record.created_at, key }, { status: 201 })
+    }),
+  ),
+  http.delete(
+    url('/api-keys/:id'),
+    authed(({ db, userId, params }) => {
+      const key = db.apiKeys.find((k) => k.id === params.id && k.user_id === userId)
+      if (!key) return fail(404, 'key tidak ditemukan')
+      key.revoked_at ??= now()
+      return new HttpResponse(null, { status: 204 })
+    }),
+  ),
+  http.post(url('/interest'), authed(() => HttpResponse.json({ status: 'ok' }, { status: 201 }))),
   http.get(url('/ai/products'), authed(() => HttpResponse.json(PRODUCTS))),
   http.get(
     url('/ai/usage'),

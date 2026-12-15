@@ -7,9 +7,9 @@ import { buttonClass, Card, Empty, ErrorText, Field, inputClass, Loading, second
 import { formatDate, formatMoney } from '../format'
 
 const PRESETS = [20_000, 50_000, 100_000, 250_000]
-const LEDGER_LABEL = { topup: 'Topup', container_billing: 'Biaya container', ai_usage: 'Pemakaian AI', refund: 'Refund' }
+const LEDGER_LABEL = { topup: 'Topup', container_billing: 'Biaya pod', ai_usage: 'Pemakaian AI', refund: 'Refund' }
 
-function TopupForm() {
+export function TopupForm() {
   const [amount, setAmount] = useState('50000')
   const topup = useMutation({
     mutationFn: async () => {
@@ -34,7 +34,7 @@ function TopupForm() {
             key={p}
             aria-pressed={amount === String(p)}
             onClick={() => setAmount(String(p))}
-            className={`${secondaryClass} aria-pressed:border-indigo-600 aria-pressed:bg-indigo-50`}
+            className={`${secondaryClass} aria-pressed:border-indigo-600 aria-pressed:bg-accent-soft`}
           >
             {formatMoney(p)}
           </button>
@@ -74,12 +74,12 @@ export function DashboardPage() {
           <ErrorText error={wallet.error} />
           <p className="mt-3 text-sm text-slate-500">
             {containers.data
-              ? `${running.length} container berjalan · ${formatMoney(running.reduce((sum, c) => sum + c.hourly_cost, 0))}/jam`
+              ? `${running.length} pod berjalan · ${formatMoney(running.reduce((sum, c) => sum + c.hourly_cost, 0))}/jam`
               : '…'}
           </p>
           <ErrorText error={containers.error} />
-          <Link to="/containers/new" className="mt-2 inline-block text-sm text-indigo-700 underline">
-            Deploy container baru
+          <Link to="/pod/new" className="mt-2 inline-block text-sm text-accent underline">
+            Deploy pod baru
           </Link>
         </Card>
         <Card title="Topup saldo">
@@ -96,7 +96,7 @@ export function DashboardPage() {
               <tr key={e.id}>
                 <td>{formatDate(e.created_at)}</td>
                 <td>{LEDGER_LABEL[e.type] ?? e.type}</td>
-                <td className={e.amount < 0 ? 'text-red-700' : 'text-green-700'}>
+                <td className={e.amount < 0 ? 'text-danger' : 'text-success'}>
                   {e.amount > 0 && '+'}
                   {formatMoney(e.amount)}
                 </td>

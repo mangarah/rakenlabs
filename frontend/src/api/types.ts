@@ -43,3 +43,15 @@ export type AiUsage = {
   request_id: string
   created_at: string
 }
+export type Chat = { id: string; title: string; ai_product_id: string | null; created_at: string; updated_at: string }
+export type ChatMessage = {
+  id: string
+  chat_id: string
+  role: 'user' | 'assistant'
+  content: string
+  units_used: number
+  cost: number
+  created_at: string
+}
+export type ApiKey = { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
+export type NewApiKey = Pick<ApiKey, 'id' | 'name' | 'prefix' | 'created_at'> & { key: string }
