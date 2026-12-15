@@ -40,7 +40,7 @@ export function ApiKeysPage() {
           <ErrorText error={create.error} />
         </div>
         {created && (
-          <div role="status" className="mt-4 space-y-2 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+          <div role="status" className="mt-4 space-y-2 rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
             <p className="font-medium">Salin key “{created.name}” sekarang. Key tidak akan ditampilkan lagi.</p>
             <div className="flex flex-wrap items-center gap-2">
               <code className="rounded bg-white px-2 py-1 break-all">{created.key}</code>

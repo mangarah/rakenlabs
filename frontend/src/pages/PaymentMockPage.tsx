@@ -15,7 +15,7 @@ export function PaymentMockPage() {
           {import.meta.env.DEV && (
             <p>
               Simulasikan dari folder frontend:
-              <code className="mt-1 block break-all rounded-md bg-slate-100 p-2">node scripts/pay-mock.mjs {paymentId}</code>
+              <code className="mt-1 block break-all rounded-xl bg-slate-100 p-2">node scripts/pay-mock.mjs {paymentId}</code>
             </p>
           )}
           <Link className="text-accent underline" to="/dashboard">

@@ -34,7 +34,7 @@ export function TopupForm() {
             key={p}
             aria-pressed={amount === String(p)}
             onClick={() => setAmount(String(p))}
-            className={`${secondaryClass} aria-pressed:border-indigo-600 aria-pressed:bg-accent-soft`}
+            className={`${secondaryClass} aria-pressed:bg-accent-soft aria-pressed:text-accent`}
           >
             {formatMoney(p)}
           </button>

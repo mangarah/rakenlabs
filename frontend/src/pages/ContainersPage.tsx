@@ -26,7 +26,7 @@ export function ContainersPage() {
         </Link>
       </div>
       {hoursLeft !== null && (
-        <p role={hoursLeft < 6 ? 'alert' : undefined} className={`rounded-md px-3 py-2 text-sm ${hoursLeft < 6 ? 'bg-red-50 text-red-700' : 'bg-slate-100'}`}>
+        <p role={hoursLeft < 6 ? 'alert' : undefined} className={`rounded-xl px-3 py-2 text-sm ${hoursLeft < 6 ? 'bg-red-50 text-red-700' : 'bg-slate-100'}`}>
           Saldo cukup untuk sekitar {hoursLeft} jam. Pod dihentikan otomatis saat saldo habis.
           {hoursLeft < 6 && ' Segera topup.'}
         </p>

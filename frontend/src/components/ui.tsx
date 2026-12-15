@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react'
 
-const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600'
-export const buttonClass = `rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 ${focus}`
-export const secondaryClass = `rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium hover:bg-slate-100 disabled:opacity-50 ${focus}`
-export const inputClass = `mt-1 w-full rounded-md border border-slate-300 bg-surface px-3 py-2 text-sm ${focus}`
+const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+export const buttonClass = `rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition hover:bg-primary-hover active:scale-[.98] disabled:opacity-50 ${focus}`
+export const secondaryClass = `rounded-xl bg-slate-100 px-3 py-1.5 text-sm font-medium transition hover:bg-slate-200 active:scale-[.98] disabled:opacity-50 ${focus}`
+export const inputClass = `mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm ${focus}`
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-surface p-5">
-      {title && <h2 className="mb-3 text-base font-semibold">{title}</h2>}
+    <section className="rounded-2xl bg-surface p-6">
+      {title && <h2 className="mb-4 text-lg font-semibold">{title}</h2>}
       {children}
     </section>
   )
@@ -25,7 +25,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 
 export function ErrorText({ error }: { error: Error | null }) {
   return error ? (
-    <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+    <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
       {error.message}
     </p>
   ) : null

@@ -6,6 +6,7 @@ import { getSession, setSession, useSession } from '../api/session'
 import type { Wallet } from '../api/types'
 import { formatMoney } from '../format'
 import { GROUPS } from '../nav'
+import { FooterLinks } from './FooterLinks'
 import { buttonClass, secondaryClass } from './ui'
 
 function logout() {
@@ -33,7 +34,7 @@ function ThemeToggle() {
 }
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center justify-between gap-2 rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-accent-soft text-accent' : 'hover:bg-slate-100'}`
+  `flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-accent-soft text-accent' : 'text-slate-600 hover:bg-slate-100'}`
 
 function Sidebar({ onNavigate }: { onNavigate: () => void }) {
   return (
@@ -43,7 +44,7 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
       </NavLink>
       {GROUPS.map((group) => (
         <div key={group.title}>
-          <p className="mb-1 px-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">{group.title}</p>
+          <p className="mb-1 px-3 text-xs font-semibold text-slate-500">{group.title}</p>
           {group.items.map((item) => (
             <NavLink key={item.to} to={item.to} className={linkClass}>
               {item.label}
@@ -72,14 +73,14 @@ export function Layout() {
   if (!session) return <Navigate to="/login" replace />
 
   return (
-    <div className="md:grid md:grid-cols-[14rem_1fr]">
+    <div className="min-h-screen bg-slate-50 md:grid md:grid-cols-[15rem_1fr]">
       {open && <div className="fixed inset-0 z-20 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
       <aside
         id="sidebar"
-        className={`fixed inset-y-0 left-0 z-30 w-56 overflow-y-auto border-r border-slate-200 bg-surface md:sticky md:top-0 md:h-screen md:translate-x-0 ${open ? '' : '-translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-30 w-60 overflow-y-auto bg-surface md:sticky md:top-0 md:h-screen md:translate-x-0 ${open ? '' : '-translate-x-full'}`}
       >
         <div className="flex items-center justify-between px-6 pt-4">
-          <span className="text-lg font-bold">Rakenlabs</span>
+          <span className="flex items-center gap-2 text-lg font-bold tracking-tight"><span aria-hidden className="grid size-7 place-items-center rounded-lg bg-primary text-sm text-on-primary">R</span>Rakenlabs</span>
           <button className={`${secondaryClass} md:hidden`} onClick={() => setOpen(false)} aria-label="Tutup menu">
             Tutup
           </button>
@@ -87,7 +88,7 @@ export function Layout() {
         <Sidebar onNavigate={() => setOpen(false)} />
       </aside>
       <div className="min-w-0">
-        <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-surface px-4 py-3">
+        <header className="flex flex-wrap items-center gap-2 bg-surface px-4 py-3 md:px-8">
           <button className={`${secondaryClass} md:hidden`} onClick={() => setOpen(true)} aria-expanded={open} aria-controls="sidebar">
             Menu
           </button>
@@ -105,7 +106,7 @@ export function Layout() {
             <summary className={`${secondaryClass} cursor-pointer list-none`} key={pathname}>
               Profil
             </summary>
-            <div className="absolute right-0 z-10 mt-1 w-56 space-y-2 rounded-md border border-slate-200 bg-surface p-3 text-sm shadow-lg">
+            <div className="absolute right-0 z-10 mt-1 w-56 space-y-2 rounded-2xl border border-slate-200 bg-surface p-4 text-sm shadow-lg">
               <p className="font-medium">{session.user.name}</p>
               <p className="break-all text-slate-500">{session.user.email}</p>
               <button className={`${secondaryClass} w-full`} onClick={logout}>
@@ -114,8 +115,9 @@ export function Layout() {
             </div>
           </details>
         </header>
-        <main className="mx-auto max-w-5xl px-4 py-6">
+        <main className="mx-auto max-w-5xl px-4 py-8 md:px-8">
           <Outlet />
+          <FooterLinks className="mt-12 border-t border-slate-200 pt-4" />
         </main>
       </div>
     </div>

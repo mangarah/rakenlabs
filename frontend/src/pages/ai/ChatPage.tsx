@@ -84,13 +84,13 @@ export function ChatPage({ base }: { base: string }) {
               <Link
                 to={`${base}/${enc(c.id)}`}
                 aria-current={c.id === chatId ? 'page' : undefined}
-                className="min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-sm hover:bg-slate-100 aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent"
+                className="min-w-0 flex-1 truncate rounded-xl px-2 py-1.5 text-sm hover:bg-slate-100 aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent"
               >
                 {c.title || 'Percakapan baru'}
               </Link>
               <button
                 aria-label={`Hapus percakapan ${c.title}`}
-                className="rounded-md px-2 py-1 text-sm text-danger hover:bg-slate-100"
+                className="rounded-xl px-2 py-1 text-sm text-danger hover:bg-slate-100"
                 onClick={() => window.confirm('Hapus percakapan ini?') && remove.mutate(c.id)}
               >
                 ✕
@@ -115,7 +115,7 @@ export function ChatPage({ base }: { base: string }) {
             </select>
           )}
         </div>
-        <div role="log" aria-live="polite" className="h-[50vh] space-y-3 overflow-y-auto rounded-md bg-slate-50 p-3">
+        <div role="log" aria-live="polite" className="h-[50vh] space-y-3 overflow-y-auto rounded-xl bg-slate-50 p-3">
           {detail.isError && <ErrorText error={detail.error} />}
           {!chatId && !send.isPending && <Empty>Mulai percakapan dengan mengetik pesan di bawah.</Empty>}
           {messages.map((m) => (
@@ -155,7 +155,7 @@ function Bubble({ role, text, meta }: { role: string; text: string; meta?: strin
   const mine = role === 'user'
   return (
     <div className={mine ? 'flex justify-end' : 'flex'}>
-      <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${mine ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-surface'}`}>
+      <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${mine ? 'bg-primary text-on-primary' : 'border border-slate-200 bg-surface'}`}>
         {/* Teks polos: keluaran model tidak dirender sebagai HTML/markdown. */}
         <p className="whitespace-pre-wrap">{text}</p>
         {meta && <p className="mt-1 text-xs text-slate-500">{meta}</p>}

@@ -62,7 +62,7 @@ console.log(res.choices[0].message.content);`,
     <div className="space-y-4">
       <Card title="1. Base URL">
         <div className="flex flex-wrap items-center gap-2">
-          <code className="rounded-md bg-slate-100 px-2 py-1 text-sm break-all">{base}</code>
+          <code className="rounded-xl bg-slate-100 px-2 py-1 text-sm break-all">{base}</code>
           <CopyButton text={base} />
         </div>
       </Card>
@@ -77,7 +77,7 @@ console.log(res.choices[0].message.content);`,
       <Card title="3. Kirim request">
         <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Bahasa contoh">
           {samples.map((s, i) => (
-            <button key={s.name} aria-pressed={i === lang} onClick={() => setLang(i)} className={`${secondaryClass} aria-pressed:border-indigo-600 aria-pressed:bg-accent-soft`}>
+            <button key={s.name} aria-pressed={i === lang} onClick={() => setLang(i)} className={`${secondaryClass} aria-pressed:bg-accent-soft aria-pressed:text-accent`}>
               {s.name}
             </button>
           ))}
@@ -85,7 +85,7 @@ console.log(res.choices[0].message.content);`,
             <CopyButton text={sample.code} />
           </span>
         </div>
-        <pre className="overflow-x-auto rounded-md bg-slate-100 p-3 text-xs leading-5">{sample.code}</pre>
+        <pre className="overflow-x-auto rounded-xl bg-slate-100 p-3 text-xs leading-5">{sample.code}</pre>
         <p className="mt-2 text-xs text-slate-500">Ganti YOUR_API_KEY dengan key Anda. Biaya dipotong dari saldo per request.</p>
       </Card>
       <Card title="Model tersedia">

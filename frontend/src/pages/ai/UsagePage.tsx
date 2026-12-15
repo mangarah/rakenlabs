@@ -18,7 +18,7 @@ function DayChart({ days }: { days: { day: string; cost: number }[] }) {
       {days.map((d, i) => {
         const h = (d.cost / max) * 110
         return (
-          <rect key={d.day} x={i * w + 1} y={130 - h} width={Math.max(w - 2, 1)} height={h} rx="2" className="fill-indigo-500">
+          <rect key={d.day} x={i * w + 1} y={130 - h} width={Math.max(w - 2, 1)} height={h} rx="2" className="fill-primary">
             <title>{`${d.day}: ${formatMoney(d.cost)}`}</title>
           </rect>
         )
