@@ -117,6 +117,13 @@ API key & OpenAI-compatible gateway:
 - Waitlist fase 3: `POST /interest {menu, email, note?}` (menu: belajar, layanan-api, pembayaran-terkelola, penasihat-keamanan, vps, domain) → 201 `{id, status}`.
 - Chat web `/ai/chats/:id/messages` masih non-streaming; streaming baru di gateway `/v1`.
 
+## 2026-12-15 · Backend → Frontend: halaman legal internal + formulir kontak
+
+- Footer tidak lagi menautkan situs luar `tokoanda.com`; tautan mengarah ke halaman orisinal Rakenlabs: `/faq`, `/refund`, `/syarat-ketentuan`, `/kontak` (bisa dibuka tanpa login).
+- `POST /contact {name?, email, message}` (10–2000 karakter) → 201 `{id, status}`.
+- `GET /admin/contact` (role admin) → daftar `ContactMessage {id, name, email, message, user_id?, created_at}`.
+
+
 
 
 

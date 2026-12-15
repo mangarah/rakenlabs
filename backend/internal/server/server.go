@@ -14,6 +14,7 @@ import (
 	"github.com/rakenlabs/backend/internal/ai"
 	"github.com/rakenlabs/backend/internal/auth"
 	"github.com/rakenlabs/backend/internal/config"
+	"github.com/rakenlabs/backend/internal/contact"
 	"github.com/rakenlabs/backend/internal/container"
 	"github.com/rakenlabs/backend/internal/interest"
 	"github.com/rakenlabs/backend/internal/payment"
@@ -126,8 +127,10 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	openAIHandler := ai.NewOpenAIHandler(aiSvc, cfg.AIRateLimit)
 	interestRepo := interest.NewRepo(db)
 	interestHandler := interest.NewHandler(interestRepo)
+	contactHandler := contact.NewHandler(contact.NewRepo(db))
 
 	app.Post("/interest", interestHandler.Create)
+	app.Post("/contact", contactHandler.Create)
 
 	// OpenAI-compatible endpoints authenticated with an API key. Registered
 	// before the cookie-auth group below, whose empty prefix would otherwise
@@ -182,6 +185,7 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	admin.Get("/models", aiAdmin.ListModels)
 	admin.Put("/models/:id", aiAdmin.UpdateModel)
 	admin.Get("/interest", interestHandler.List)
+	admin.Get("/contact", contactHandler.List)
 
 	return app
 }

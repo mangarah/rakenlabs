@@ -9,6 +9,7 @@ import { ModelsPage } from './pages/ai/ModelsPage'
 import { QuickStartPage } from './pages/ai/QuickStartPage'
 import { UsagePage } from './pages/ai/UsagePage'
 import { AuthPage } from './pages/AuthPage'
+import { LegalPage } from './pages/LegalPage'
 import { AplikasiPage } from './pages/AplikasiPage'
 import { ResourcePage } from './pages/ResourcePage'
 import { RESOURCES } from './pages/resources'
@@ -17,6 +18,7 @@ import { ContainerDetailPage } from './pages/ContainerDetailPage'
 import { ContainersPage } from './pages/ContainersPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DeployPage } from './pages/DeployPage'
+import { ContactPage, FaqPage, RefundPage, TermsPage } from './pages/LegalPages'
 import { PaymentMockPage } from './pages/PaymentMockPage'
 import { TopupPage } from './pages/TopupPage'
 
@@ -29,6 +31,10 @@ export function App() {
     <Routes>
       <Route path="/login" element={<AuthPage key="login" mode="login" />} />
       <Route path="/register" element={<AuthPage key="register" mode="register" />} />
+      <Route path="/faq" element={<FaqPage />} />
+      <Route path="/refund" element={<RefundPage />} />
+      <Route path="/syarat-ketentuan" element={<TermsPage />} />
+      <Route path="/kontak" element={<ContactPage />} />
       {/* Tujuan redirect provider mock milik backend (tanpa server key Midtrans). */}
       <Route path="/payment/mock/:paymentId" element={<PaymentMockPage />} />
       {MockPaymentPage && (
@@ -41,6 +47,9 @@ export function App() {
           }
         />
       )}
+      {(['faq', 'refund', 'syarat-ketentuan', 'kontak'] as const).map((s) => (
+        <Route key={s} path={`/${s}`} element={<LegalPage slug={s} />} />
+      ))}
       <Route element={<Layout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/topup" element={<TopupPage />} />
