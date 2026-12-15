@@ -21,6 +21,9 @@ get Docker Engine in WSL2, then start the databases from WSL:
 wsl -d Ubuntu -u root -- bash -c "cd /mnt/d/rakenlabs && docker compose up -d postgres redis"
 ```
 
+For a VPS deployment (Traefik, TLS, wildcard container domain, no public DB ports)
+see `../DEPLOY.md` and `docker-compose.prod.yml`.
+
 Payment: with `MIDTRANS_SERVER_KEY` empty the backend runs a local mock provider
 (redirect URL `/payment/mock/<id>`). To simulate its webhook, sign the raw body with
 HMAC-SHA256 using `JWT_SECRET` and send header `X-Mock-Signature: <hex>` to

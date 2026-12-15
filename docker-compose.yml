@@ -53,7 +53,7 @@ services:
   worker:
     build: ./backend
     restart: unless-stopped
-    command: ["/usr/local/bin/worker"]
+    entrypoint: ["/usr/local/bin/worker"]
     env_file:
       - path: .env
         required: false

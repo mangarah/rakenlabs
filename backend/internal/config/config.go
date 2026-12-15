@@ -30,13 +30,16 @@ type Config struct {
 	XenditSecretKey     string
 	XenditCallbackToken string
 
-	ContainerDomain  string
-	ContainerAppPort int
-	AllowedImages    []string
-	CPURatePerHour   int64
-	MemRatePerMBHour int64
-	BillingInterval  time.Duration
-	MinBalanceHours  int64
+	ContainerDomain       string
+	ContainerAppPort      int
+	ContainerNetwork      string
+	ContainerEntrypoint   string
+	ContainerCertResolver string
+	AllowedImages         []string
+	CPURatePerHour        int64
+	MemRatePerMBHour      int64
+	BillingInterval       time.Duration
+	MinBalanceHours       int64
 
 	AIBaseURL string
 	AIAPIKey  string
@@ -60,13 +63,16 @@ func Load() Config {
 		XenditSecretKey:     env("XENDIT_SECRET_KEY", ""),
 		XenditCallbackToken: env("XENDIT_CALLBACK_TOKEN", ""),
 
-		ContainerDomain:  env("CONTAINER_DOMAIN", "rakenlabas.app"),
-		ContainerAppPort: envInt("CONTAINER_APP_PORT", 80),
-		AllowedImages:    envList("ALLOWED_IMAGES", "nginx:alpine,python:3.12-slim,node:20-alpine,traefik/whoami:latest"),
-		CPURatePerHour:   int64(envInt("CPU_RATE_PER_HOUR", 1000)),
-		MemRatePerMBHour: int64(envInt("MEM_RATE_PER_MB_HOUR", 1)),
-		BillingInterval:  time.Duration(envInt("BILLING_INTERVAL_MINUTES", 15)) * time.Minute,
-		MinBalanceHours:  int64(envInt("MIN_BALANCE_HOURS", 1)),
+		ContainerDomain:       env("CONTAINER_DOMAIN", "rakenlabas.app"),
+		ContainerAppPort:      envInt("CONTAINER_APP_PORT", 80),
+		ContainerNetwork:      env("CONTAINER_NETWORK", ""),
+		ContainerEntrypoint:   env("CONTAINER_ENTRYPOINT", "web"),
+		ContainerCertResolver: env("CONTAINER_CERT_RESOLVER", ""),
+		AllowedImages:         envList("ALLOWED_IMAGES", "nginx:alpine,python:3.12-slim,node:20-alpine,traefik/whoami:latest"),
+		CPURatePerHour:        int64(envInt("CPU_RATE_PER_HOUR", 1000)),
+		MemRatePerMBHour:      int64(envInt("MEM_RATE_PER_MB_HOUR", 1)),
+		BillingInterval:       time.Duration(envInt("BILLING_INTERVAL_MINUTES", 15)) * time.Minute,
+		MinBalanceHours:       int64(envInt("MIN_BALANCE_HOURS", 1)),
 
 		AIBaseURL: strings.TrimRight(env("AI_BASE_URL", ""), "/"),
 		AIAPIKey:  env("AI_API_KEY", ""),

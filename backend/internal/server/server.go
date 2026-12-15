@@ -89,6 +89,9 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	containerSvc := container.NewService(container.NewRepo(db), walletSvc, rt, container.ServiceConfig{
 		Domain:           cfg.ContainerDomain,
 		AppPort:          cfg.ContainerAppPort,
+		Network:          cfg.ContainerNetwork,
+		Entrypoint:       cfg.ContainerEntrypoint,
+		CertResolver:     cfg.ContainerCertResolver,
 		AllowedImages:    cfg.AllowedImages,
 		CPURatePerHour:   cfg.CPURatePerHour,
 		MemRatePerMBHour: cfg.MemRatePerMBHour,

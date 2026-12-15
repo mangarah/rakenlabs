@@ -44,6 +44,7 @@ type Spec struct {
 	CPULimit   float64
 	MemLimitMB int
 	PidsLimit  int
+	Network    string
 	Labels     map[string]string
 }
 
@@ -76,6 +77,9 @@ type Wallet interface {
 type ServiceConfig struct {
 	Domain           string
 	AppPort          int
+	Network          string
+	Entrypoint       string
+	CertResolver     string
 	AllowedImages    []string
 	CPURatePerHour   int64
 	MemRatePerMBHour int64

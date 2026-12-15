@@ -80,6 +80,7 @@ func (s *Service) Deploy(ctx context.Context, userID string, req DeployRequest) 
 		CPULimit:   req.CPULimit,
 		MemLimitMB: req.MemLimitMB,
 		PidsLimit:  256,
+		Network:    s.cfg.Network,
 		Labels:     s.labels(c),
 	}
 	if err := s.rt.Create(ctx, spec); err != nil {
@@ -222,14 +223,22 @@ func (s *Service) imageAllowed(image string) bool {
 
 func (s *Service) labels(c Container) map[string]string {
 	router := c.ID // UUID: valid Traefik router name (no dots)
-	return map[string]string{
+	entrypoint := s.cfg.Entrypoint
+	if entrypoint == "" {
+		entrypoint = "web"
+	}
+	labels := map[string]string{
 		"rakenlab.container_id":                                         c.ID,
 		"rakenlab.user_id":                                              c.UserID,
 		"traefik.enable":                                                "true",
 		"traefik.http.routers." + router + ".rule":                      fmt.Sprintf("Host(`%s`)", c.Subdomain),
-		"traefik.http.routers." + router + ".entrypoints":               "web",
+		"traefik.http.routers." + router + ".entrypoints":               entrypoint,
 		"traefik.http.services." + router + ".loadbalancer.server.port": strconv.Itoa(s.cfg.AppPort),
 	}
+	if s.cfg.CertResolver != "" {
+		labels["traefik.http.routers."+router+".tls.certresolver"] = s.cfg.CertResolver
+	}
+	return labels
 }
 
 func (s *Service) syncStatus(ctx context.Context, c *Container) {

@@ -1,0 +1,122 @@
+# Production stack for a single VPS. Run:
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Requires: .env with APP_URL, API_HOST, ACME_EMAIL, JWT_SECRET, payment/AI keys.
+# Only Traefik publishes ports; Postgres/Redis stay on the internal network.
+
+services:
+  traefik:
+    image: traefik:v3.3
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=rakenlab-edge
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:-admin@example.com}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --log.level=INFO
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks:
+      - edge
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://raken:${POSTGRES_PASSWORD:-raken}@postgres:5432/rakenlabas?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      CONTAINER_NETWORK: rakenlab-edge
+      CONTAINER_ENTRYPOINT: websecure
+      CONTAINER_CERT_RESOLVER: le
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.raken-api.rule=Host(`${API_HOST:-api.rakenlabas.com}`)
+      - traefik.http.routers.raken-api.entrypoints=websecure
+      - traefik.http.routers.raken-api.tls.certresolver=le
+      - traefik.http.services.raken-api.loadbalancer.server.port=8080
+    networks:
+      - default
+      - edge
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/worker"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://raken:${POSTGRES_PASSWORD:-raken}@postgres:5432/rakenlabas?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      CONTAINER_NETWORK: rakenlab-edge
+      CONTAINER_ENTRYPOINT: websecure
+      CONTAINER_CERT_RESOLVER: le
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - default
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: raken
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-raken}
+      POSTGRES_DB: rakenlabas
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U raken -d rakenlabas"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - default
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - default
+
+networks:
+  default:
+  edge:
+    name: rakenlab-edge
+
+volumes:
+  pgdata:
+  redisdata:
+  letsencrypt:

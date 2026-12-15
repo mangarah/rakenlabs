@@ -32,6 +32,10 @@ func (d *DockerRuntime) Pull(ctx context.Context, image string) error {
 
 func (d *DockerRuntime) Create(ctx context.Context, spec Spec) error {
 	pids := int64(spec.PidsLimit)
+	networkMode := spec.Network
+	if networkMode == "" {
+		networkMode = "bridge"
+	}
 	_, err := d.cli.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Name: spec.Name,
 		Config: &container.Config{
@@ -48,7 +52,7 @@ func (d *DockerRuntime) Create(ctx context.Context, spec Spec) error {
 				MemorySwap: int64(spec.MemLimitMB) << 20,
 				PidsLimit:  &pids,
 			},
-			NetworkMode: "bridge",
+			NetworkMode: container.NetworkMode(networkMode),
 		},
 	})
 	return err

@@ -136,6 +136,7 @@ func (w *fakeWallet) Debit(context.Context, string, int64, string, string) (int6
 func testConfig() ServiceConfig {
 	return ServiceConfig{
 		Domain: "example.test", AppPort: 80,
+		Network: "rakenlab-edge", Entrypoint: "websecure", CertResolver: "le",
 		AllowedImages:    []string{"nginx:alpine"},
 		CPURatePerHour:   1000,
 		MemRatePerMBHour: 1,
@@ -164,6 +165,12 @@ func TestDeployCreatesAndStartsContainer(t *testing.T) {
 	}
 	if got := rt.created[0].Labels["traefik.http.routers."+c.ID+".rule"]; got != "Host(`"+c.Subdomain+"`)" {
 		t.Fatalf("traefik label = %q", got)
+	}
+	if rt.created[0].Network != "rakenlab-edge" {
+		t.Fatalf("network = %q, want rakenlab-edge", rt.created[0].Network)
+	}
+	if rt.created[0].Labels["traefik.http.routers."+c.ID+".tls.certresolver"] != "le" {
+		t.Fatal("TLS certresolver label missing")
 	}
 	if !strings.HasSuffix(c.Subdomain, ".example.test") {
 		t.Fatalf("subdomain %q is not a full hostname", c.Subdomain)
