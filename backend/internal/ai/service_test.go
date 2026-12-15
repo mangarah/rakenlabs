@@ -40,6 +40,15 @@ func (s *fakeStore) ProductByID(_ context.Context, id string) (Product, error) {
 	return p, nil
 }
 
+func (s *fakeStore) ProductByProvider(_ context.Context, provider string) (Product, error) {
+	for _, p := range s.products {
+		if p.Provider == provider && p.IsActive {
+			return p, nil
+		}
+	}
+	return Product{}, ErrProductNotFound
+}
+
 func (s *fakeStore) InsertUsage(_ context.Context, u Usage) error {
 	if s.insertErr != nil {
 		return s.insertErr

@@ -43,6 +43,7 @@ type Completion struct {
 type Store interface {
 	ListProducts(ctx context.Context) ([]Product, error)
 	ProductByID(ctx context.Context, id string) (Product, error)
+	ProductByProvider(ctx context.Context, provider string) (Product, error)
 	InsertUsage(ctx context.Context, u Usage) error
 	ListUsage(ctx context.Context, userID string) ([]Usage, error)
 }

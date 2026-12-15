@@ -105,6 +105,10 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	}
 	aiSvc := ai.NewService(ai.NewRepo(db), walletSvc, upstream)
 	aiHandler := ai.NewHandler(aiSvc)
+	apiKeySvc := ai.NewAPIKeyService(ai.NewAPIKeyRepo(db))
+	apiKeyHandler := ai.NewAPIKeyHandler(apiKeySvc)
+	chatHandler := ai.NewChatHandler(ai.NewChatService(ai.NewChatRepo(db), aiSvc))
+	openAIHandler := ai.NewOpenAIHandler(aiSvc)
 
 	// Authenticated routes are registered from here on.
 	guarded := app.Group("", authSvc.Middleware())
@@ -134,6 +138,20 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	guarded.Get("/ai/products", aiHandler.Products)
 	guarded.Post("/ai/:product_id/complete", aiHandler.Complete)
 	guarded.Get("/ai/usage", aiHandler.Usage)
+
+	guarded.Get("/ai/chats", chatHandler.List)
+	guarded.Post("/ai/chats", chatHandler.Create)
+	guarded.Get("/ai/chats/:id", chatHandler.Get)
+	guarded.Delete("/ai/chats/:id", chatHandler.Delete)
+	guarded.Post("/ai/chats/:id/messages", chatHandler.Send)
+
+	guarded.Get("/api-keys", apiKeyHandler.List)
+	guarded.Post("/api-keys", apiKeyHandler.Create)
+	guarded.Delete("/api-keys/:id", apiKeyHandler.Revoke)
+
+	// OpenAI-compatible endpoints authenticated with an API key.
+	app.Get("/v1/models", apiKeySvc.Middleware(), openAIHandler.Models)
+	app.Post("/v1/chat/completions", apiKeySvc.Middleware(), openAIHandler.ChatCompletions)
 
 	return app
 }

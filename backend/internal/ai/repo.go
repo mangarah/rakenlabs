@@ -45,6 +45,18 @@ func (r *Repo) ProductByID(ctx context.Context, id string) (Product, error) {
 	return p, err
 }
 
+func (r *Repo) ProductByProvider(ctx context.Context, provider string) (Product, error) {
+	var p Product
+	err := r.db.QueryRow(ctx, `
+		SELECT id, name, provider, unit, price_per_unit, is_active
+		FROM ai_products WHERE provider = $1 AND is_active ORDER BY name LIMIT 1`, provider,
+	).Scan(&p.ID, &p.Name, &p.Provider, &p.Unit, &p.PricePerUnit, &p.IsActive)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Product{}, ErrProductNotFound
+	}
+	return p, err
+}
+
 func (r *Repo) InsertUsage(ctx context.Context, u Usage) error {
 	_, err := r.db.Exec(ctx, `
 		INSERT INTO ai_usage (id, user_id, ai_product_id, units_used, cost, request_id)

@@ -29,6 +29,10 @@ func (s *Service) Products(ctx context.Context) ([]Product, error) {
 	return s.store.ListProducts(ctx)
 }
 
+func (s *Service) ProductByProvider(ctx context.Context, provider string) (Product, error) {
+	return s.store.ProductByProvider(ctx, provider)
+}
+
 func (s *Service) Usage(ctx context.Context, userID string) ([]Usage, error) {
 	return s.store.ListUsage(ctx, userID)
 }

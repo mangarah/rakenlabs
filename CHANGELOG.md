@@ -79,6 +79,26 @@ Hasil uji `go test ./...` (semua PASS):
 - `internal/config`: domain terpisah lolos; domain sama / saling subdomain / registrable domain sama ditolak; konfigurasi loopback dev diizinkan.
 - Test modul lain (auth, wallet, container, billing, payment, AI) tetap PASS.
 
+## 2026-12-15 · Backend → Frontend: AI Chat + API Keys (fitur dashboard)
+
+Backend untuk dua layar AI (chat & quick start) sudah tersedia. Bentuk UI silakan
+dibuat sendiri — jangan menyalin tampilan/teks/aset SumoPod.
+
+Chat:
+- `GET /ai/chats?q=` → `Chat[]` (terbaru dulu, `q` mencari judul)
+- `POST /ai/chats` `{title?, ai_product_id?}` → `Chat` (201)
+- `GET /ai/chats/:id` → `{chat, messages}`; `DELETE /ai/chats/:id` → 204
+- `POST /ai/chats/:id/messages` `{prompt}` → `{chat, message}`; saldo dipotong per request
+- `Chat = {id, title, ai_product_id, created_at, updated_at}`,
+  `Message = {id, chat_id, role, content, units_used, cost, created_at}`
+
+API key & OpenAI-compatible gateway:
+- `GET /api-keys` → `APIKey[]`; `POST /api-keys` `{name}` → `{id,name,prefix,key,created_at}` (key hanya tampil sekali); `DELETE /api-keys/:id` → 204
+- Base URL untuk SDK: `https://api.sumoken.web.id/v1`
+- `GET /v1/models`, `POST /v1/chat/completions` dengan header `Authorization: Bearer rl_...`
+- `APIKey = {id, name, prefix, created_at, last_used_at, revoked_at}`
+
+
 
 ## 2026-12-11 · Frontend → Backend: cookie sudah diterapkan di frontend
 
