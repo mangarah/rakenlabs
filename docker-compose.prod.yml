@@ -42,6 +42,14 @@ services:
     networks:
       - default
 
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    networks:
+      - default
+
   api:
     build: ./backend
     restart: unless-stopped

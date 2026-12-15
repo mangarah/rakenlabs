@@ -102,11 +102,15 @@ CLOUDFLARE_TUNNEL_TOKEN=<token dari Zero Trust -> Networks -> Tunnels>
 ```
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d postgres redis api worker cloudflared
+docker compose -f docker-compose.prod.yml up -d postgres redis api worker web cloudflared
 ```
 
 Di dashboard Cloudflare, tambahkan Public Hostname pada tunnel tersebut:
-`api.<domain>` → `http://api:8080`. TLS diterminasi Cloudflare, jadi cookie
+- `api.<domain>` → `http://api:8080`
+- `<domain>` (apex) → `http://web:80`
+
+Frontend dibangun oleh service `web` (nginx) dari `frontend/.env.production`
+(`VITE_API_URL=https://api.<domain>`). TLS diterminasi Cloudflare, jadi cookie
 `Secure` tetap bekerja dan `Origin` frontend harus ada di `ALLOWED_ORIGINS`.
 
 
