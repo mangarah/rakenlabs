@@ -44,7 +44,8 @@ services:
 
   api:
     build: ./backend
-    restart: unless-stopped    env_file:
+    restart: unless-stopped
+    env_file:
       - path: .env
         required: false
     environment:
