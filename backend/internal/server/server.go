@@ -110,6 +110,12 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	chatHandler := ai.NewChatHandler(ai.NewChatService(ai.NewChatRepo(db), aiSvc))
 	openAIHandler := ai.NewOpenAIHandler(aiSvc)
 
+	// OpenAI-compatible endpoints authenticated with an API key. Registered
+	// before the cookie-auth group below, whose empty prefix would otherwise
+	// run the JWT middleware on these routes too.
+	app.Get("/v1/models", apiKeySvc.Middleware(), openAIHandler.Models)
+	app.Post("/v1/chat/completions", apiKeySvc.Middleware(), openAIHandler.ChatCompletions)
+
 	// Authenticated routes are registered from here on.
 	guarded := app.Group("", authSvc.Middleware())
 	guarded.Get("/wallet", walletHandler.Get)
@@ -148,10 +154,6 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	guarded.Get("/api-keys", apiKeyHandler.List)
 	guarded.Post("/api-keys", apiKeyHandler.Create)
 	guarded.Delete("/api-keys/:id", apiKeyHandler.Revoke)
-
-	// OpenAI-compatible endpoints authenticated with an API key.
-	app.Get("/v1/models", apiKeySvc.Middleware(), openAIHandler.Models)
-	app.Post("/v1/chat/completions", apiKeySvc.Middleware(), openAIHandler.ChatCompletions)
 
 	return app
 }
