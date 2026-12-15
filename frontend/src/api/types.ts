@@ -32,6 +32,8 @@ export type AiProduct = {
   provider: string
   unit: 'per_1k_token' | 'per_image'
   price_per_unit: number
+  input_price_per_million: number
+  output_price_per_million: number
   is_active: boolean
 }
 export type AiCompletion = { request_id: string; output: string; units_used: number; cost: number }

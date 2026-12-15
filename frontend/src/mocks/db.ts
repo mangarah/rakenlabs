@@ -18,9 +18,9 @@ type Db = {
 const KEY = 'rakenlabs.mockdb'
 export const PRICING = { cpu_hour: 1000, mem_mb_hour: 1 } // default backend
 export const PRODUCTS: AiProduct[] = [
-  { id: 'chat-mini', name: 'Chat Mini', provider: 'qwen', unit: 'per_1k_token', price_per_unit: 25, is_active: true },
-  { id: 'chat-pro', name: 'Chat Pro', provider: 'llama', unit: 'per_1k_token', price_per_unit: 120, is_active: true },
-  { id: 'image-gen', name: 'Image Gen', provider: 'sdxl', unit: 'per_image', price_per_unit: 500, is_active: true },
+  { id: 'chat-mini', name: 'Chat Mini', provider: 'qwen', unit: 'per_1k_token', price_per_unit: 25, input_price_per_million: 25000, output_price_per_million: 100000, is_active: true },
+  { id: 'chat-pro', name: 'Chat Pro', provider: 'llama', unit: 'per_1k_token', price_per_unit: 120, input_price_per_million: 120000, output_price_per_million: 480000, is_active: true },
+  { id: 'image-gen', name: 'Image Gen', provider: 'sdxl', unit: 'per_image', price_per_unit: 500, input_price_per_million: 0, output_price_per_million: 0, is_active: true },
 ]
 
 export const id = () => crypto.randomUUID()

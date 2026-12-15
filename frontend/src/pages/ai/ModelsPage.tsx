@@ -20,16 +20,21 @@ export function ModelsPage() {
         <ErrorText error={products.error} />
         {rows?.length === 0 && <Empty>Tidak ada model yang cocok.</Empty>}
         {!!rows?.length && (
-          <Table head={['Model', 'ID untuk API', 'Harga']}>
+          <Table head={['Model', 'ID untuk API', 'Input / 1 juta token', 'Output / 1 juta token']}>
             {rows.map((p) => (
               <tr key={p.id}>
                 <td>{p.name}</td>
                 <td>
                   <code>{p.provider}</code>
                 </td>
-                <td>
-                  {p.unit === 'per_1k_token' ? `${formatMoney(p.price_per_unit * 1000)} / 1 juta token` : `${formatMoney(p.price_per_unit)} / gambar`}
-                </td>
+                {p.unit === 'per_1k_token' ? (
+                  <>
+                    <td>{formatMoney(p.input_price_per_million)}</td>
+                    <td>{formatMoney(p.output_price_per_million)}</td>
+                  </>
+                ) : (
+                  <td colSpan={2}>{formatMoney(p.price_per_unit)} / gambar</td>
+                )}
               </tr>
             ))}
           </Table>
