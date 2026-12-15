@@ -44,6 +44,31 @@ export const RESOURCES: ResourceConfig[] = [
     ],
   },
   {
+    kind: 'vps-nat',
+    title: 'VPS NAT',
+    intro: 'Server virtual KVM berbagi IP (NAT) yang lebih kecil dan murah. Tagihan bulanan dari saldo.',
+    create: 'Sewa VPS NAT',
+    empty: 'Belum ada VPS NAT.',
+    remove: 'Hapus',
+    fields: [
+      { name: 'hostname', label: 'Hostname', placeholder: 'nat-saya', pattern: '[a-z0-9][a-z0-9\\-]{0,30}[a-z0-9]', title: 'Maksimal 32 karakter: huruf kecil, angka, tanda -' },
+      {
+        name: 'plan',
+        label: 'Paket',
+        options: [
+          '1C1G · 1 vCPU · 1 GB · 10 GB · Rp 20.000/bln',
+          '1C2G · 1 vCPU · 2 GB · 10 GB · Rp 25.000/bln',
+          '2C2G · 2 vCPU · 2 GB · 10 GB · Rp 30.000/bln',
+          '2C4G · 2 vCPU · 4 GB · 15 GB · Rp 50.000/bln',
+          '2C8G · 2 vCPU · 8 GB · 20 GB · Rp 90.000/bln',
+          '4C8G · 4 vCPU · 8 GB · 25 GB · Rp 120.000/bln',
+        ],
+      },
+      { name: 'region', label: 'Wilayah', options: ['Jakarta', 'Eropa'] },
+      { name: 'os', label: 'Sistem operasi', options: ['Ubuntu 24.04', 'Debian 12', 'Ubuntu 22.04'] },
+    ],
+  },
+  {
     kind: 'database',
     title: 'Database',
     intro: 'Postgres dan Redis terkelola. String koneksi tersedia setelah status aktif.',
@@ -52,8 +77,20 @@ export const RESOURCES: ResourceConfig[] = [
     remove: 'Hapus',
     fields: [
       { name: 'name', label: 'Nama', placeholder: 'db-saya', pattern: '[a-z0-9][a-z0-9\\-]{1,29}[a-z0-9]', title: '3-31 karakter: huruf kecil, angka, tanda -' },
-      { name: 'engine', label: 'Mesin', options: ['Postgres 16', 'Redis 7'] },
-      { name: 'size', label: 'Ukuran', options: ['Kecil 1 GB · Rp 30.000/bln', 'Sedang 5 GB · Rp 75.000/bln', 'Besar 20 GB · Rp 200.000/bln'] },
+      {
+        name: 'engine',
+        label: 'Mesin (shared, harga per GB per bulan)',
+        options: [
+          'PostgreSQL 16 · Rp 10.000/GB',
+          'MySQL 8 · Rp 10.000/GB',
+          'MariaDB 11 · Rp 10.000/GB',
+          'PostgreSQL 16 + PostGIS · Rp 12.500/GB',
+          'PostgreSQL 16 + pgvector · Rp 12.500/GB',
+          'PostgreSQL 16 + PostGIS + pgvector · Rp 15.000/GB',
+          'Redis 7 · harga menyusul',
+        ],
+      },
+      { name: 'size', label: 'Ukuran (harga = GB x harga per GB)', options: ['1 GB', '5 GB', '10 GB', '20 GB'] },
     ],
   },
   {
@@ -65,13 +102,27 @@ export const RESOURCES: ResourceConfig[] = [
     remove: 'Hapus',
     fields: [
       { name: 'name', label: 'Nama bucket', placeholder: 'aset-saya', pattern: '[a-z0-9][a-z0-9\\-]{1,29}[a-z0-9]', title: '3-31 karakter: huruf kecil, angka, tanda -' },
-      { name: 'access', label: 'Akses', options: ['Privat · Rp 15.000/bln per 10 GB', 'Publik (baca) · Rp 15.000/bln per 10 GB'] },
+      { name: 'access', label: 'Akses', options: ['Privat', 'Publik (baca)'] },
+      {
+        name: 'size',
+        label: 'Ukuran',
+        options: [
+          '10 GB · Rp 6.500/bln',
+          '20 GB · Rp 13.000/bln',
+          '50 GB · Rp 32.500/bln',
+          '100 GB · Rp 65.000/bln',
+          '200 GB · Rp 130.000/bln',
+          '500 GB · Rp 325.000/bln',
+          '1 TB · Rp 650.000/bln',
+          '2 TB · Rp 1.300.000/bln',
+        ],
+      },
     ],
   },
   {
     kind: 'domain',
     title: 'Domain',
-    intro: 'Sambungkan domain Anda ke Pod dan kelola DNS-nya.',
+    intro: 'Sambungkan domain Anda ke Pod dan kelola DNS-nya. Harga pendaftaran (draf): .my.id Rp 3.500/tahun, .web.id Rp 4.500/tahun.',
     create: 'Tambah domain',
     empty: 'Belum ada domain.',
     remove: 'Lepas',
@@ -87,7 +138,7 @@ export const RESOURCES: ResourceConfig[] = [
     create: 'Aktifkan layanan',
     empty: 'Belum ada layanan aktif.',
     remove: 'Nonaktifkan',
-    fields: [{ name: 'service', label: 'Layanan', options: ['Geocoding (alamat ke koordinat) · Rp 5/permintaan', 'Peta statis · Rp 10/permintaan', 'Rute dan jarak · Rp 15/permintaan'] }],
+    fields: [{ name: 'service', label: 'Layanan', options: ['Geocoding (alamat ke koordinat) · Rp 5/permintaan', 'Peta statis · Rp 10/permintaan', 'Rute dan jarak · Rp 15/permintaan', 'Pencarian tempat · harga menyusul', 'Detail tempat · harga menyusul'] }],
   },
   {
     kind: 'pembayaran',

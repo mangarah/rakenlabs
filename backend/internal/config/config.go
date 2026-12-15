@@ -84,7 +84,7 @@ func Load() Config {
 		ContainerNetwork:      env("CONTAINER_NETWORK", ""),
 		ContainerEntrypoint:   env("CONTAINER_ENTRYPOINT", "web"),
 		ContainerCertResolver: env("CONTAINER_CERT_RESOLVER", ""),
-		AllowedImages:         envList("ALLOWED_IMAGES", "nginx:alpine,python:3.12-slim,node:20-alpine,traefik/whoami:latest"),
+		AllowedImages:         envList("ALLOWED_IMAGES", "nginx:alpine,python:3.12-slim,node:20-alpine,traefik/whoami:latest,n8nio/n8n:latest"),
 		CPURatePerHour:        int64(envInt("CPU_RATE_PER_HOUR", 1000)),
 		MemRatePerMBHour:      int64(envInt("MEM_RATE_PER_MB_HOUR", 1)),
 		BillingInterval:       time.Duration(envInt("BILLING_INTERVAL_MINUTES", 15)) * time.Minute,

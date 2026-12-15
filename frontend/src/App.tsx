@@ -10,6 +10,7 @@ import { QuickStartPage } from './pages/ai/QuickStartPage'
 import { UsagePage } from './pages/ai/UsagePage'
 import { AuthPage } from './pages/AuthPage'
 import { AplikasiPage } from './pages/AplikasiPage'
+import { HargaPage } from './pages/HargaPage'
 import { ResourcePage } from './pages/ResourcePage'
 import { RESOURCES } from './pages/resources'
 import { BelajarPage } from './pages/BelajarPage'
@@ -63,6 +64,7 @@ export function App() {
         <Route path="/pod/:id" element={<ContainerDetailPage />} />
         <Route path="/belajar" element={<BelajarPage />} />
         <Route path="/aplikasi" element={<AplikasiPage />} />
+        <Route path="/harga" element={<HargaPage />} />
         {RESOURCES.map((r) => (
           <Route key={r.kind} path={`/${r.kind}`} element={<ResourcePage config={r} />} />
         ))}

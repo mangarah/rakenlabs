@@ -19,6 +19,7 @@ import (
 	"github.com/rakenlabs/backend/internal/interest"
 	"github.com/rakenlabs/backend/internal/payment"
 	"github.com/rakenlabs/backend/internal/security"
+	"github.com/rakenlabs/backend/internal/svc"
 	"github.com/rakenlabs/backend/internal/wallet"
 )
 
@@ -180,6 +181,11 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	guarded.Post("/api-keys", apiKeyHandler.Create)
 	guarded.Patch("/api-keys/:id", apiKeyHandler.Update)
 	guarded.Delete("/api-keys/:id", apiKeyHandler.Revoke)
+
+	svcHandler := svc.NewHandler(svc.NewRepo(db), walletSvc)
+	guarded.Get("/svc/:kind", svcHandler.List)
+	guarded.Post("/svc/:kind", svcHandler.Create)
+	guarded.Delete("/svc/:kind/:id", svcHandler.Delete)
 
 	admin := guarded.Group("/admin", authSvc.AdminOnly())
 	admin.Get("/models", aiAdmin.ListModels)

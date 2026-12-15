@@ -4,7 +4,10 @@ export type NavItem = { to: string; label: string; desc: string }
 export const GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: 'Belajar',
-    items: [{ to: '/belajar', label: 'Belajar', desc: 'Panduan, tutorial, dan artikel singkat tentang produk Rakenlabs.'}],
+    items: [
+      { to: '/belajar', label: 'Belajar', desc: 'Panduan, tutorial, dan artikel singkat tentang produk Rakenlabs.' },
+      { to: '/harga', label: 'Harga', desc: 'Daftar harga VPS, database, penyimpanan, dan layanan lain.' },
+    ],
   },
   {
     title: 'Layanan',
@@ -23,6 +26,7 @@ export const GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { to: '/pod', label: 'Pod', desc: 'Deploy dan kelola container.' },
       { to: '/vps', label: 'VPS', desc: 'Sewa server virtual dengan tagihan bulanan dari saldo.' },
+      { to: '/vps-nat', label: 'VPS NAT', desc: 'Server virtual kecil berbagi IP, lebih murah.' },
       { to: '/database', label: 'Database', desc: 'Postgres dan Redis terkelola.' },
       { to: '/penyimpanan', label: 'Penyimpanan', desc: 'Bucket kompatibel S3.' },
       { to: '/domain', label: 'Domain', desc: 'Cari, sambungkan, dan kelola DNS.' },
