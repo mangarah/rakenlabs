@@ -267,7 +267,31 @@ export const handlers = [
       return new HttpResponse(null, { status: 204 })
     }),
   ),
-  http.post(url('/interest'), authed(() => HttpResponse.json({ status: 'ok' }, { status: 201 }))),
+  http.get(
+    url('/svc/:kind'),
+    authed(({ db, userId, params }) =>
+      HttpResponse.json((db.resources[String(params.kind)] ?? []).filter((r) => r.user_id === userId).map(({ user_id: _, ...r }) => r)),
+    ),
+  ),
+  http.post(
+    url('/svc/:kind'),
+    authed(({ db, userId, params, body }) => {
+      const fields = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, String(v)]))
+      const record = { id: id(), user_id: userId, status: 'aktif', created_at: now(), ...fields }
+      ;(db.resources[String(params.kind)] ??= []).push(record)
+      return HttpResponse.json({ id: record.id }, { status: 201 })
+    }),
+  ),
+  http.delete(
+    url('/svc/:kind/:id'),
+    authed(({ db, userId, params }) => {
+      const rows = db.resources[String(params.kind)] ?? []
+      const i = rows.findIndex((r) => r.id === params.id && r.user_id === userId)
+      if (i < 0) return fail(404, 'tidak ditemukan')
+      rows.splice(i, 1)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  ),
   http.get(url('/ai/products'), authed(() => HttpResponse.json(PRODUCTS))),
   http.get(
     url('/ai/usage'),

@@ -12,6 +12,7 @@ type Db = {
   chats: (Chat & { user_id: string })[]
   messages: ChatMessage[]
   apiKeys: (ApiKey & { user_id: string })[]
+  resources: Record<string, ({ id: string; user_id: string; status: string; created_at: string } & Record<string, string>)[]>
 }
 
 const KEY = 'rakenlabs.mockdb'
@@ -51,6 +52,7 @@ function seed(): Db {
     chats: [],
     messages: [],
     apiKeys: [],
+    resources: {},
   }
 }
 
@@ -58,7 +60,7 @@ export function load(): Db {
   const saved = localStorage.getItem(KEY)
   // Data lama (sebelum ada chat/API key) tidak punya field baru.
   const db = saved ? (JSON.parse(saved) as Db) : seed()
-  return { ...db, chats: db.chats ?? [], messages: db.messages ?? [], apiKeys: db.apiKeys ?? [] }
+  return { ...db, chats: db.chats ?? [], messages: db.messages ?? [], apiKeys: db.apiKeys ?? [], resources: db.resources ?? {} }
 }
 
 export const save = (db: Db) => localStorage.setItem(KEY, JSON.stringify(db))

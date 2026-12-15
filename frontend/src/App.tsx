@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import { Loading } from './components/ui'
-import { GROUPS } from './nav'
 import { AiLayout } from './pages/ai/AiLayout'
 import { ApiKeysPage } from './pages/ai/ApiKeysPage'
 import { ChatPage } from './pages/ai/ChatPage'
@@ -10,7 +9,10 @@ import { ModelsPage } from './pages/ai/ModelsPage'
 import { QuickStartPage } from './pages/ai/QuickStartPage'
 import { UsagePage } from './pages/ai/UsagePage'
 import { AuthPage } from './pages/AuthPage'
-import { ComingSoonPage } from './pages/ComingSoonPage'
+import { AplikasiPage } from './pages/AplikasiPage'
+import { ResourcePage } from './pages/ResourcePage'
+import { RESOURCES } from './pages/resources'
+import { BelajarPage } from './pages/BelajarPage'
 import { ContainerDetailPage } from './pages/ContainerDetailPage'
 import { ContainersPage } from './pages/ContainersPage'
 import { DashboardPage } from './pages/DashboardPage'
@@ -21,8 +23,6 @@ import { TopupPage } from './pages/TopupPage'
 // Halaman "gateway sandbox" palsu, hanya ada saat mock aktif.
 const MockPaymentPage =
   import.meta.env.VITE_USE_MOCKS === 'true' ? lazy(() => import('./mocks/MockPaymentPage')) : null
-
-const soon = GROUPS.flatMap((g) => g.items).filter((i) => i.soon)
 
 export function App() {
   return (
@@ -56,8 +56,10 @@ export function App() {
         <Route path="/pod" element={<ContainersPage />} />
         <Route path="/pod/new" element={<DeployPage />} />
         <Route path="/pod/:id" element={<ContainerDetailPage />} />
-        {soon.map((item) => (
-          <Route key={item.to} path={item.to} element={<ComingSoonPage item={item} />} />
+        <Route path="/belajar" element={<BelajarPage />} />
+        <Route path="/aplikasi" element={<AplikasiPage />} />
+        {RESOURCES.map((r) => (
+          <Route key={r.kind} path={`/${r.kind}`} element={<ResourcePage config={r} />} />
         ))}
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

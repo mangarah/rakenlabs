@@ -167,3 +167,14 @@ Frontend sekarang punya sidebar 13 menu, tema terang/gelap, laci mobile, Obrolan
 - Base URL di Quick Start dihitung dari `VITE_API_URL` + `/v1`. CHANGELOG backend menyebut `https://api.sumoken.web.id/v1`; frontend tidak memakainya. Tetapkan domain publik gateway yang benar sebelum rilis.
 - Obrolan tidak bisa mengganti model setelah percakapan dibuat (model dipilih saat percakapan baru).
 
+
+## 2026-12-15 · Frontend → Backend: 8 menu baru butuh endpoint (tidak ada lagi "Segera hadir")
+
+Halaman sudah dibuat dan memakai kontrak generik di bawah. Sampai backend menyediakannya, halaman menampilkan pesan error dari API (404). `/belajar` statis; `/aplikasi` memakai `POST /containers` yang sudah ada. `POST /interest` tidak dipakai lagi.
+
+Untuk setiap `kind` ∈ `vps`, `database`, `penyimpanan`, `domain`, `layanan-api`, `pembayaran`, `keamanan`, `tagihan-cloud` (cookie auth, per user):
+- `GET /svc/<kind>` → `[{id, status, created_at, ...field}]`
+- `POST /svc/<kind>` body = field form (string semua) → 201 `{id}`
+- `DELETE /svc/<kind>/:id` → 204
+
+Field per kind (lihat `frontend/src/pages/resources.ts`): vps `{name, plan, os}`; database `{name, engine, size}`; penyimpanan `{name, access}`; domain `{domain, target}`; layanan-api `{service}`; pembayaran `{name, mode, callback_url}`; keamanan `{target, scope}`; tagihan-cloud `{provider, account, amount}`. Yang berbiaya (VPS, database, tagihan cloud) perlu potong saldo + 402 bila kurang. Boleh diganti bentuknya; beri tahu agar saya sesuaikan.

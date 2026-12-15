@@ -48,7 +48,6 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
           {group.items.map((item) => (
             <NavLink key={item.to} to={item.to} className={linkClass}>
               {item.label}
-              {item.soon && <span className="text-xs font-normal text-slate-500">Segera</span>}
             </NavLink>
           ))}
         </div>
