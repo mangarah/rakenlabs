@@ -18,14 +18,16 @@ func NewHandler(svc *Service) *Handler {
 }
 
 type registerRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Name     string `json:"name"`
+	Email        string `json:"email"`
+	Password     string `json:"password"`
+	Name         string `json:"name"`
+	CaptchaToken string `json:"captcha_token"`
 }
 
 type loginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	Email        string `json:"email"`
+	Password     string `json:"password"`
+	CaptchaToken string `json:"captcha_token"`
 }
 
 type refreshRequest struct {
@@ -47,6 +49,9 @@ func (h *Handler) Register(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return httpx.BadRequest(c, "body JSON tidak valid")
 	}
+	if err := h.svc.VerifyCaptcha(c.Context(), req.CaptchaToken); err != nil {
+		return httpx.BadRequest(c, "verifikasi anti-bot gagal, coba lagi")
+	}
 	s, err := h.svc.Register(c.Context(), req.Email, req.Password, req.Name)
 	switch {
 	case errors.Is(err, ErrValidation):
@@ -64,6 +69,9 @@ func (h *Handler) Login(c *fiber.Ctx) error {
 	var req loginRequest
 	if err := c.BodyParser(&req); err != nil {
 		return httpx.BadRequest(c, "body JSON tidak valid")
+	}
+	if err := h.svc.VerifyCaptcha(c.Context(), req.CaptchaToken); err != nil {
+		return httpx.BadRequest(c, "verifikasi anti-bot gagal, coba lagi")
 	}
 	s, err := h.svc.Login(c.Context(), req.Email, req.Password)
 	if errors.Is(err, ErrInvalidCredentials) {

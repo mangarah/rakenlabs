@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"strings"
 	"unicode/utf8"
@@ -96,14 +97,78 @@ func (s *Service) complete(ctx context.Context, userID, productID, prompt, apiKe
 	} else if inputTokens <= 0 {
 		inputTokens = estimateTokens(prompt)
 	}
-	cost := costFor(product, inputTokens, outputTokens)
-	requestID := uuid.NewString()
+	requestID, cost, err := s.record(ctx, userID, product, apiKeyID, inputTokens, outputTokens, costFor(product, inputTokens, outputTokens))
+	if err != nil {
+		return Completion{}, err
+	}
+	return Completion{
+		RequestID:    requestID,
+		Output:       output,
+		UnitsUsed:    inputTokens + outputTokens,
+		InputTokens:  inputTokens,
+		OutputTokens: outputTokens,
+		Cost:         cost,
+	}, nil
+}
 
+// Precheck rejects requests before calling a paid upstream when the wallet is
+// empty.
+func (s *Service) Precheck(ctx context.Context, userID string) error {
+	balance, err := s.wallet.Balance(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if balance < 1 {
+		return wallet.ErrInsufficientFunds
+	}
+	return nil
+}
+
+// OpenStream validates the product/prompt and returns the upstream SSE stream.
+func (s *Service) OpenStream(ctx context.Context, productID, prompt string) (io.ReadCloser, error) {
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" || utf8.RuneCountInString(prompt) > maxPromptRunes {
+		return nil, fmt.Errorf("%w: prompt wajib diisi (maks %d karakter)", ErrValidation, maxPromptRunes)
+	}
+	product, err := s.store.ProductByID(ctx, productID)
+	if err != nil || !product.IsActive {
+		return nil, ErrProductNotFound
+	}
+	if product.Unit != "per_1k_token" {
+		return nil, fmt.Errorf("%w: unit %s belum tersedia", ErrUnsupportedUnit, product.Unit)
+	}
+	if s.upstream == nil {
+		return nil, ErrUpstreamNotReady
+	}
+	stream, err := s.upstream.Stream(ctx, product.Provider, prompt, 1024)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrUpstream, err)
+	}
+	return stream, nil
+}
+
+// RecordUsage debits the wallet and stores a usage row for a completed
+// (including streamed) request.
+func (s *Service) RecordUsage(ctx context.Context, userID, productID, apiKeyID string, inputTokens, outputTokens int64) (int64, error) {
+	product, err := s.store.ProductByID(ctx, productID)
+	if err != nil {
+		return 0, ErrProductNotFound
+	}
+	if inputTokens <= 0 && outputTokens <= 0 {
+		inputTokens, outputTokens = 1, 0
+	}
+	cost := costFor(product, inputTokens, outputTokens)
+	_, cost, err = s.record(ctx, userID, product, apiKeyID, inputTokens, outputTokens, cost)
+	return cost, err
+}
+
+func (s *Service) record(ctx context.Context, userID string, product Product, apiKeyID string, inputTokens, outputTokens, cost int64) (string, int64, error) {
+	requestID := uuid.NewString()
 	if _, err := s.wallet.Debit(ctx, userID, cost, "ai_usage", requestID); err != nil {
 		if errors.Is(err, wallet.ErrInsufficientFunds) {
-			return Completion{}, wallet.ErrInsufficientFunds
+			return "", 0, wallet.ErrInsufficientFunds
 		}
-		return Completion{}, err
+		return "", 0, err
 	}
 	usage := Usage{
 		ID:           uuid.NewString(),
@@ -121,16 +186,9 @@ func (s *Service) complete(ctx context.Context, userID, productID, prompt, apiKe
 	if err := s.store.InsertUsage(ctx, usage); err != nil {
 		// Do not keep money for a request that was not recorded.
 		_, _ = s.wallet.Credit(ctx, userID, cost, "refund", "refund:"+requestID)
-		return Completion{}, err
+		return "", 0, err
 	}
-	return Completion{
-		RequestID:    requestID,
-		Output:       output,
-		UnitsUsed:    inputTokens + outputTokens,
-		InputTokens:  inputTokens,
-		OutputTokens: outputTokens,
-		Cost:         cost,
-	}, nil
+	return requestID, cost, nil
 }
 
 // costFor uses per-million input/output prices when configured, otherwise the

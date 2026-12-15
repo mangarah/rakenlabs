@@ -109,6 +109,15 @@ API key & OpenAI-compatible gateway:
 - Pod: `POST /containers` menerima `env` (objek string) dan `port`; `Container` mengembalikan `env`/`port`; `POST /containers/:id/restart` ditambahkan. Aplikasi di image harus listen di `port` tersebut.
 - Belum dikerjakan di backend: streaming token, login OTP email + Google, CAPTCHA, admin harga (fase 2).
 
+## 2026-12-15 · Backend → Frontend: OTP, Google, CAPTCHA, streaming, admin, waitlist
+
+- Auth: `POST /auth/otp/request {email, captcha_token?}` → 202 (kode dikirim via SMTP; tanpa SMTP tertulis di log API); `POST /auth/otp/verify {email, code}` → cookie + `{user, refresh_token}`; `POST /auth/google {credential}` (Google ID token) → cookie + `{user, refresh_token}`. Register/login menerima `captcha_token` (wajib bila `TURNSTILE_SECRET` diisi; kosong = nonaktif).
+- Streaming: `POST /v1/chat/completions` menerima `stream: true` dan meneruskan SSE upstream apa adanya; usage tetap dicatat + saldo dipotong setelah stream selesai.
+- Admin (role `admin`): `GET /admin/models`, `PUT /admin/models/:id {input_price_per_million?, output_price_per_million?, is_active?}` → 204, `GET /admin/interest?menu=`.
+- Waitlist fase 3: `POST /interest {menu, email, note?}` (menu: belajar, layanan-api, pembayaran-terkelola, penasihat-keamanan, vps, domain) → 201 `{id, status}`.
+- Chat web `/ai/chats/:id/messages` masih non-streaming; streaming baru di gateway `/v1`.
+
+
 
 
 
@@ -140,4 +149,21 @@ Sudah disesuaikan di frontend (tidak perlu aksi): `{"error": "pesan"}`, `units_u
 2. Deploy yang gagal (pull/create/start) meninggalkan record `error` yang menahan nama, jadi user harus menghapusnya sebelum mencoba lagi.
 3. `docker-compose.yml` belum punya reverse proxy, sehingga URL `subdomain` belum bisa dibuka.
 4. `backend/README.md` masih menyebut token WebSocket lewat subprotocol. Dashboard memakai cookie.
+
+## 2026-12-15 · Frontend → Backend: dashboard penuh (PRD baru) sudah dibuat
+
+Frontend sekarang punya sidebar 13 menu, tema terang/gelap, laci mobile, Obrolan, AI (Quick Start, Chat, Usage, Model, API Keys), dan Pod di `/pod`. Diuji di Edge terhadap API terbaru (chat, API key, gateway `/v1`, cookie auth); Docker dan model AI tiruan. Menu fase 2 dan 3 berupa halaman "Segera hadir".
+
+### Permintaan ke backend (frontend tidak bisa menyelesaikannya sendiri)
+1. **`POST /interest`** `{menu, note?}` → 201. Dipakai formulir minat di halaman "Segera hadir"; sekarang 404, jadi tombolnya menampilkan error. `menu` = slug rute (mis. `vps`); email diambil dari sesi.
+2. **Streaming**: `POST /v1/chat/completions` dengan `stream: true` (SSE) dan balasan Obrolan bertahap. Quick Start belum menyertakan contoh streaming karena belum didukung.
+3. **Usage per key**: tambahkan `api_key_id` (null untuk chat dashboard) di `GET /ai/usage` supaya bisa difilter per key. Tab Usage baru bisa per hari dan per model.
+4. **Batas anggaran per key** dan **ganti nama key** (`PATCH /api-keys/:id`), lalu endpoint info pengguna untuk key (pemakaian, batas, sisa saldo) sesuai PRD.
+5. **Harga model**: pisahkan harga masukan dan keluaran, tambah label kegunaan. Tab Model menampilkan satu harga (`price_per_unit` × 1000 per 1 juta token).
+6. **Pod** (PRD fase 1): env, port, dan restart. Form deploy hanya mengirim `name, image, cpu_limit, mem_limit_mb`.
+7. **Login**: kode verifikasi email, Google, dan CAPTCHA belum ada endpointnya.
+
+### Catatan
+- Base URL di Quick Start dihitung dari `VITE_API_URL` + `/v1`. CHANGELOG backend menyebut `https://api.sumoken.web.id/v1`; frontend tidak memakainya. Tetapkan domain publik gateway yang benar sebelum rilis.
+- Obrolan tidak bisa mengganti model setelah percakapan dibuat (model dipilih saat percakapan baru).
 

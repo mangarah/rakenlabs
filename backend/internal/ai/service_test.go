@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 
@@ -101,6 +102,14 @@ type fakeUpstream struct {
 func (u *fakeUpstream) Complete(context.Context, string, string, int) (string, int64, int64, error) {
 	u.calls++
 	return u.output, u.tokens, 0, u.err
+}
+
+func (u *fakeUpstream) Stream(context.Context, string, string, int) (io.ReadCloser, error) {
+	u.calls++
+	if u.err != nil {
+		return nil, u.err
+	}
+	return io.NopCloser(strings.NewReader("")), nil
 }
 
 func TestCompleteChargesTokensAndRecordsUsage(t *testing.T) {

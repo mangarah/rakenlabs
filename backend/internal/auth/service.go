@@ -24,6 +24,24 @@ type Service struct {
 	secret     []byte
 	accessTTL  time.Duration
 	refreshTTL time.Duration
+	rdb        *redis.Client
+	ext        ExternalConfig
+}
+
+// ExternalConfig holds optional integrations (OTP mail, Google, CAPTCHA).
+type ExternalConfig struct {
+	GoogleClientID  string
+	TurnstileSecret string
+	SMTPHost        string
+	SMTPPort        int
+	SMTPUser        string
+	SMTPPass        string
+	SMTPFrom        string
+}
+
+func (s *Service) ConfigureExtras(rdb *redis.Client, ext ExternalConfig) {
+	s.rdb = rdb
+	s.ext = ext
 }
 
 func NewService(repo Repository, tokens TokenStore, secret string, accessTTL, refreshTTL time.Duration) *Service {

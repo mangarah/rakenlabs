@@ -139,3 +139,41 @@ func (r *Repo) KeySpent(ctx context.Context, keyID string) (int64, error) {
 		`SELECT COALESCE(SUM(cost),0) FROM ai_usage WHERE api_key_id = $1`, keyID).Scan(&spent)
 	return spent, err
 }
+
+// ListAllProducts includes inactive models for the admin pricing page.
+func (r *Repo) ListAllProducts(ctx context.Context) ([]Product, error) {
+	rows, err := r.db.Query(ctx, `SELECT `+productColumns+` FROM ai_products ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]Product, 0)
+	for rows.Next() {
+		p, err := scanProduct(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) UpdateProductPricing(ctx context.Context, id string, input, output *int64, active *bool) error {
+	var inputArg, outputArg, activeArg any
+	if input != nil {
+		inputArg = *input
+	}
+	if output != nil {
+		outputArg = *output
+	}
+	if active != nil {
+		activeArg = *active
+	}
+	_, err := r.db.Exec(ctx, `
+		UPDATE ai_products SET
+			input_price_per_million = COALESCE($2, input_price_per_million),
+			output_price_per_million = COALESCE($3, output_price_per_million),
+			is_active = COALESCE($4, is_active)
+		WHERE id = $1`, id, inputArg, outputArg, activeArg)
+	return err
+}

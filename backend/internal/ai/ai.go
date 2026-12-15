@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 )
 
@@ -66,4 +67,5 @@ type Wallet interface {
 // Upstream is a single OpenAI-compatible chat model for the MVP.
 type Upstream interface {
 	Complete(ctx context.Context, model, prompt string, maxTokens int) (output string, inputTokens, outputTokens int64, err error)
+	Stream(ctx context.Context, model, prompt string, maxTokens int) (io.ReadCloser, error)
 }

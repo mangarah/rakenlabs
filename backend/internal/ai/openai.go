@@ -1,6 +1,10 @@
 package ai
 
 import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -84,6 +88,7 @@ func (h *OpenAIHandler) ChatCompletions(c *fiber.Ctx) error {
 		Model     string          `json:"model"`
 		Messages  []openAIMessage `json:"messages"`
 		MaxTokens int             `json:"max_tokens"`
+		Stream    bool            `json:"stream"`
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return openAIError(c, fiber.StatusBadRequest, "invalid_request", "Invalid JSON body")
@@ -106,6 +111,9 @@ func (h *OpenAIHandler) ChatCompletions(c *fiber.Ctx) error {
 		}
 	}
 	prompt := flattenMessages(req.Messages)
+	if req.Stream {
+		return h.stream(c, product, prompt, keyID)
+	}
 	res, err := h.svc.CompleteWithKey(c.Context(), httpx.UserID(c), product.ID, prompt, keyID)
 	if err != nil {
 		switch {
@@ -135,6 +143,87 @@ func (h *OpenAIHandler) ChatCompletions(c *fiber.Ctx) error {
 			"total_tokens":      res.UnitsUsed,
 		},
 	})
+}
+
+func (h *OpenAIHandler) stream(c *fiber.Ctx, product Product, prompt, keyID string) error {
+	userID := httpx.UserID(c)
+	if err := h.svc.Precheck(c.Context(), userID); err != nil {
+		if errors.Is(err, wallet.ErrInsufficientFunds) {
+			return openAIError(c, fiber.StatusPaymentRequired, "insufficient_quota", "Insufficient balance")
+		}
+		return openAIError(c, fiber.StatusInternalServerError, "server_error", "Failed to read balance")
+	}
+	reader, err := h.svc.OpenStream(c.Context(), product.ID, prompt)
+	if err != nil {
+		return streamOpenError(c, err)
+	}
+	defer reader.Close()
+
+	c.Set("Content-Type", "text/event-stream")
+	c.Set("Cache-Control", "no-cache")
+	c.Set("X-Accel-Buffering", "no")
+	c.Status(fiber.StatusOK)
+
+	c.Context().SetBodyStreamWriter(func(w *bufio.Writer) {
+		scanner := bufio.NewScanner(reader)
+		scanner.Buffer(make([]byte, 64*1024), 1<<20)
+		var content strings.Builder
+		var inputTokens, outputTokens int64
+		for scanner.Scan() {
+			line := scanner.Bytes()
+			if bytes.HasPrefix(line, []byte("data: ")) {
+				payload := line[6:]
+				if string(payload) != "[DONE]" {
+					var chunk struct {
+						Choices []struct {
+							Delta struct {
+								Content string `json:"content"`
+							} `json:"delta"`
+						} `json:"choices"`
+						Usage *struct {
+							PromptTokens     int64 `json:"prompt_tokens"`
+							CompletionTokens int64 `json:"completion_tokens"`
+						} `json:"usage"`
+					}
+					if json.Unmarshal(payload, &chunk) == nil {
+						for _, ch := range chunk.Choices {
+							content.WriteString(ch.Delta.Content)
+						}
+						if chunk.Usage != nil {
+							inputTokens = chunk.Usage.PromptTokens
+							outputTokens = chunk.Usage.CompletionTokens
+						}
+					}
+				}
+			}
+			_, _ = w.Write(line)
+			_ = w.WriteByte('\n')
+			_ = w.Flush()
+		}
+		if inputTokens <= 0 && outputTokens <= 0 {
+			inputTokens = estimateTokens(prompt)
+			outputTokens = estimateTokens(content.String())
+		} else if inputTokens <= 0 {
+			inputTokens = estimateTokens(prompt)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_, _ = h.svc.RecordUsage(ctx, userID, product.ID, keyID, inputTokens, outputTokens)
+	})
+	return nil
+}
+
+func streamOpenError(c *fiber.Ctx, err error) error {
+	switch {
+	case errors.Is(err, ErrValidation):
+		return openAIError(c, fiber.StatusBadRequest, "invalid_request", strings.TrimPrefix(err.Error(), ErrValidation.Error()+": "))
+	case errors.Is(err, ErrProductNotFound):
+		return openAIError(c, fiber.StatusNotFound, "model_not_found", "Model is not available")
+	case errors.Is(err, ErrUpstreamNotReady):
+		return openAIError(c, fiber.StatusServiceUnavailable, "model_unavailable", "AI upstream is not configured")
+	default:
+		return openAIError(c, fiber.StatusBadGateway, "upstream_error", "The model failed to process the request")
+	}
 }
 
 func openAIError(c *fiber.Ctx, status int, code, message string) error {

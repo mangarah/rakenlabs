@@ -15,6 +15,7 @@ import (
 	"github.com/rakenlabs/backend/internal/auth"
 	"github.com/rakenlabs/backend/internal/config"
 	"github.com/rakenlabs/backend/internal/container"
+	"github.com/rakenlabs/backend/internal/interest"
 	"github.com/rakenlabs/backend/internal/payment"
 	"github.com/rakenlabs/backend/internal/security"
 	"github.com/rakenlabs/backend/internal/wallet"
@@ -34,7 +35,7 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 		AllowOrigins:     strings.Join(cfg.AllowedOrigins, ","),
 		AllowCredentials: true,
 		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
-		AllowMethods:     "GET, POST, PATCH, DELETE, OPTIONS",
+		AllowMethods:     "GET, POST, PUT, PATCH, DELETE, OPTIONS",
 	}))
 	// Must be before auth so a cross-site request never reaches a handler with
 	// the victim's cookie.
@@ -65,12 +66,24 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 		auth.NewRedisTokenStore(rdb),
 		cfg.JWTSecret, cfg.AccessTTL, cfg.RefreshTTL,
 	)
+	authSvc.ConfigureExtras(rdb, auth.ExternalConfig{
+		GoogleClientID:  cfg.GoogleClientID,
+		TurnstileSecret: cfg.TurnstileSecret,
+		SMTPHost:        cfg.SMTPHost,
+		SMTPPort:        cfg.SMTPPort,
+		SMTPUser:        cfg.SMTPUser,
+		SMTPPass:        cfg.SMTPPass,
+		SMTPFrom:        cfg.SMTPFrom,
+	})
 	authHandler := auth.NewHandler(authSvc)
 
 	app.Post("/auth/register", authHandler.Register)
 	app.Post("/auth/login", authHandler.Login)
 	app.Post("/auth/refresh", authHandler.Refresh)
 	app.Post("/auth/logout", authHandler.Logout)
+	app.Post("/auth/otp/request", authHandler.OTPRequest)
+	app.Post("/auth/otp/verify", authHandler.OTPVerify)
+	app.Post("/auth/google", authHandler.Google)
 
 	providers := paymentProviders(cfg)
 	topupProvider := providers[cfg.PaymentProvider]
@@ -103,12 +116,18 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	if cfg.AIBaseURL != "" {
 		upstream = ai.NewOpenAICompat(cfg.AIBaseURL, cfg.AIAPIKey, cfg.AITimeout)
 	}
-	aiSvc := ai.NewService(ai.NewRepo(db), walletSvc, upstream)
+	aiRepo := ai.NewRepo(db)
+	aiSvc := ai.NewService(aiRepo, walletSvc, upstream)
 	aiHandler := ai.NewHandler(aiSvc)
+	aiAdmin := ai.NewAdminHandler(aiRepo)
 	apiKeySvc := ai.NewAPIKeyService(ai.NewAPIKeyRepo(db), rdb, cfg.AIRateLimit)
 	apiKeyHandler := ai.NewAPIKeyHandler(apiKeySvc)
 	chatHandler := ai.NewChatHandler(ai.NewChatService(ai.NewChatRepo(db), aiSvc))
 	openAIHandler := ai.NewOpenAIHandler(aiSvc, cfg.AIRateLimit)
+	interestRepo := interest.NewRepo(db)
+	interestHandler := interest.NewHandler(interestRepo)
+
+	app.Post("/interest", interestHandler.Create)
 
 	// OpenAI-compatible endpoints authenticated with an API key. Registered
 	// before the cookie-auth group below, whose empty prefix would otherwise
@@ -158,6 +177,11 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	guarded.Post("/api-keys", apiKeyHandler.Create)
 	guarded.Patch("/api-keys/:id", apiKeyHandler.Update)
 	guarded.Delete("/api-keys/:id", apiKeyHandler.Revoke)
+
+	admin := guarded.Group("/admin", authSvc.AdminOnly())
+	admin.Get("/models", aiAdmin.ListModels)
+	admin.Put("/models/:id", aiAdmin.UpdateModel)
+	admin.Get("/interest", interestHandler.List)
 
 	return app
 }

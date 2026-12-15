@@ -19,6 +19,14 @@ type Config struct {
 	AccessTTL  time.Duration
 	RefreshTTL time.Duration
 	AppURL     string
+
+	GoogleClientID  string
+	TurnstileSecret string
+	SMTPHost        string
+	SMTPPort        int
+	SMTPUser        string
+	SMTPPass        string
+	SMTPFrom        string
 	// AllowedOrigins is the CSRF allowlist for unsafe requests and WebSocket
 	// upgrades. Defaults to APP_URL; add extra dashboard origins if needed.
 	AllowedOrigins []string
@@ -58,6 +66,13 @@ func Load() Config {
 		AccessTTL:           envDuration("JWT_ACCESS_TTL", 15*time.Minute),
 		RefreshTTL:          envDuration("JWT_REFRESH_TTL", 7*24*time.Hour),
 		AppURL:              env("APP_URL", "http://localhost:3000"),
+		GoogleClientID:      env("GOOGLE_CLIENT_ID", ""),
+		TurnstileSecret:     env("TURNSTILE_SECRET", ""),
+		SMTPHost:            env("SMTP_HOST", ""),
+		SMTPPort:            envInt("SMTP_PORT", 587),
+		SMTPUser:            env("SMTP_USER", ""),
+		SMTPPass:            env("SMTP_PASS", ""),
+		SMTPFrom:            env("SMTP_FROM", "no-reply@rakenlabas.com"),
 		PaymentProvider:     strings.ToLower(env("PAYMENT_PROVIDER", "midtrans")),
 		MidtransServerKey:   env("MIDTRANS_SERVER_KEY", ""),
 		MidtransBaseURL:     strings.TrimRight(env("MIDTRANS_BASE_URL", "https://app.sandbox.midtrans.com"), "/"),
