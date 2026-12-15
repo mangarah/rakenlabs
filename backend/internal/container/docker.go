@@ -40,6 +40,7 @@ func (d *DockerRuntime) Create(ctx context.Context, spec Spec) error {
 		Name: spec.Name,
 		Config: &container.Config{
 			Image:  spec.Image,
+			Env:    spec.Env,
 			Labels: spec.Labels,
 			// TTY keeps the log stream raw so the WebSocket endpoint can forward
 			// it without demultiplexing Docker's 8-byte frame headers.
@@ -65,6 +66,11 @@ func (d *DockerRuntime) Start(ctx context.Context, name string) error {
 
 func (d *DockerRuntime) Stop(ctx context.Context, name string) error {
 	_, err := d.cli.ContainerStop(ctx, name, client.ContainerStopOptions{})
+	return err
+}
+
+func (d *DockerRuntime) Restart(ctx context.Context, name string) error {
+	_, err := d.cli.ContainerRestart(ctx, name, client.ContainerRestartOptions{})
 	return err
 }
 

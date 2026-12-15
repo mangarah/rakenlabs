@@ -98,6 +98,18 @@ API key & OpenAI-compatible gateway:
 - `GET /v1/models`, `POST /v1/chat/completions` dengan header `Authorization: Bearer rl_...`
 - `APIKey = {id, name, prefix, created_at, last_used_at, revoked_at}`
 
+## 2026-12-15 · Backend → Frontend: Fase 1 (harga model, Usage, budget key, Pod)
+
+- `GET /ai/products` (tab Models) sekarang menyertakan `input_price_per_million` dan `output_price_per_million`.
+- `GET /ai/usage` menambah `input_tokens`, `output_tokens`, `api_key_id`.
+- `GET /ai/usage/summary?group_by=day|model|key&from=YYYY-MM-DD&to=YYYY-MM-DD` → `{group_by, from, to, total_cost, total_units, items:[{key, requests, input_tokens, output_tokens, units_used, cost}]}` untuk tabel/grafik Usage.
+- API key: `POST /api-keys {name, budget}` (budget 0 = tanpa batas), `PATCH /api-keys/:id {name?, budget?}`, list menyertakan `budget`. Request gateway ditolak `429 budget_exceeded` setelah budget habis.
+- `GET /v1/me` (Bearer API key) → `{user_id, balance, budget, spent, remaining, rate_limit_per_min}`.
+- Rate limit per key: `AI_RATE_LIMIT_PER_MIN` (default 60) → `429 rate_limit_exceeded` + header `Retry-After`.
+- Pod: `POST /containers` menerima `env` (objek string) dan `port`; `Container` mengembalikan `env`/`port`; `POST /containers/:id/restart` ditambahkan. Aplikasi di image harus listen di `port` tersebut.
+- Belum dikerjakan di backend: streaming token, login OTP email + Google, CAPTCHA, admin harga (fase 2).
+
+
 
 
 ## 2026-12-11 · Frontend → Backend: cookie sudah diterapkan di frontend

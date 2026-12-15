@@ -2,6 +2,7 @@ package container
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
@@ -16,23 +17,32 @@ type Repo struct {
 func NewRepo(db *pgxpool.Pool) *Repo { return &Repo{db: db} }
 
 const selectColumns = `id, user_id, name, image, status, cpu_limit, mem_limit_mb,
-	subdomain, hourly_cost, started_at, stopped_at`
+	subdomain, hourly_cost, env, port, started_at, stopped_at`
 
 func scanContainer(row pgx.Row) (Container, error) {
 	var c Container
+	var envRaw []byte
 	err := row.Scan(&c.ID, &c.UserID, &c.Name, &c.Image, &c.Status, &c.CPULimit,
-		&c.MemLimitMB, &c.Subdomain, &c.HourlyCost, &c.StartedAt, &c.StoppedAt)
+		&c.MemLimitMB, &c.Subdomain, &c.HourlyCost, &envRaw, &c.Port, &c.StartedAt, &c.StoppedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Container{}, ErrNotFound
 	}
-	return c, err
+	if err != nil {
+		return Container{}, err
+	}
+	c.Env = map[string]string{}
+	if len(envRaw) > 0 {
+		_ = json.Unmarshal(envRaw, &c.Env)
+	}
+	return c, nil
 }
 
 func (r *Repo) Create(ctx context.Context, c Container) error {
+	env, _ := json.Marshal(c.Env)
 	_, err := r.db.Exec(ctx, `
-		INSERT INTO containers (id, user_id, name, image, status, cpu_limit, mem_limit_mb, subdomain, hourly_cost)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		c.ID, c.UserID, c.Name, c.Image, c.Status, c.CPULimit, c.MemLimitMB, c.Subdomain, c.HourlyCost)
+		INSERT INTO containers (id, user_id, name, image, status, cpu_limit, mem_limit_mb, subdomain, hourly_cost, env, port)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)`,
+		c.ID, c.UserID, c.Name, c.Image, c.Status, c.CPULimit, c.MemLimitMB, c.Subdomain, c.HourlyCost, string(env), c.Port)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return ErrNameTaken

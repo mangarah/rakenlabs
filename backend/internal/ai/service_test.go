@@ -59,6 +59,12 @@ func (s *fakeStore) InsertUsage(_ context.Context, u Usage) error {
 
 func (s *fakeStore) ListUsage(context.Context, string) ([]Usage, error) { return s.usage, nil }
 
+func (s *fakeStore) Summary(context.Context, string, string, string, string) ([]UsageBucket, error) {
+	return nil, nil
+}
+
+func (s *fakeStore) KeySpent(context.Context, string) (int64, error) { return 0, nil }
+
 type fakeWallet struct {
 	balance int64
 	debits  map[string]int64
@@ -92,9 +98,9 @@ type fakeUpstream struct {
 	calls  int
 }
 
-func (u *fakeUpstream) Complete(context.Context, string, string, int) (string, int64, error) {
+func (u *fakeUpstream) Complete(context.Context, string, string, int) (string, int64, int64, error) {
 	u.calls++
-	return u.output, u.tokens, u.err
+	return u.output, u.tokens, 0, u.err
 }
 
 func TestCompleteChargesTokensAndRecordsUsage(t *testing.T) {
@@ -158,7 +164,7 @@ func TestCostForRoundsUp(t *testing.T) {
 	p := Product{PricePerUnit: 25}
 	cases := map[int64]int64{1: 1, 1000: 25, 1500: 38}
 	for units, want := range cases {
-		if got := costFor(p, units); got != want {
+		if got := costFor(p, units, 0); got != want {
 			t.Errorf("costFor(%d)=%d, want %d", units, got, want)
 		}
 	}

@@ -17,10 +17,45 @@ import (
 // OpenAIHandler exposes a minimal OpenAI-compatible surface (/v1/models and
 // /v1/chat/completions) so users can point the OpenAI SDK at Rakenlabas.
 type OpenAIHandler struct {
-	svc *Service
+	svc       *Service
+	rateLimit int
 }
 
-func NewOpenAIHandler(svc *Service) *OpenAIHandler { return &OpenAIHandler{svc: svc} }
+func NewOpenAIHandler(svc *Service, rateLimitPerMin int) *OpenAIHandler {
+	return &OpenAIHandler{svc: svc, rateLimit: rateLimitPerMin}
+}
+
+func (h *OpenAIHandler) Me(c *fiber.Ctx) error {
+	userID := httpx.UserID(c)
+	keyID := httpx.APIKeyID(c)
+	budget := httpx.APIKeyBudget(c)
+	balance, err := h.svc.Balance(c.Context(), userID)
+	if err != nil {
+		return openAIError(c, fiber.StatusInternalServerError, "server_error", "Failed to read balance")
+	}
+	spent, err := h.svc.KeySpent(c.Context(), keyID)
+	if err != nil {
+		return openAIError(c, fiber.StatusInternalServerError, "server_error", "Failed to read usage")
+	}
+	remaining := balance
+	if budget > 0 {
+		remaining = budget - spent
+		if remaining < 0 {
+			remaining = 0
+		}
+		if balance < remaining {
+			remaining = balance
+		}
+	}
+	return c.JSON(fiber.Map{
+		"user_id":            userID,
+		"balance":            balance,
+		"budget":             budget,
+		"spent":              spent,
+		"remaining":          remaining,
+		"rate_limit_per_min": h.rateLimit,
+	})
+}
 
 func (h *OpenAIHandler) Models(c *fiber.Ctx) error {
 	products, err := h.svc.Products(c.Context())
@@ -60,8 +95,18 @@ func (h *OpenAIHandler) ChatCompletions(c *fiber.Ctx) error {
 	if err != nil {
 		return openAIError(c, fiber.StatusNotFound, "model_not_found", fmt.Sprintf("Model %q is not available", req.Model))
 	}
+	keyID := httpx.APIKeyID(c)
+	if budget := httpx.APIKeyBudget(c); budget > 0 {
+		spent, err := h.svc.KeySpent(c.Context(), keyID)
+		if err != nil {
+			return openAIError(c, fiber.StatusInternalServerError, "server_error", "Failed to read usage")
+		}
+		if spent >= budget {
+			return openAIError(c, fiber.StatusTooManyRequests, "budget_exceeded", "API key budget exhausted")
+		}
+	}
 	prompt := flattenMessages(req.Messages)
-	res, err := h.svc.Complete(c.Context(), httpx.UserID(c), product.ID, prompt)
+	res, err := h.svc.CompleteWithKey(c.Context(), httpx.UserID(c), product.ID, prompt, keyID)
 	if err != nil {
 		switch {
 		case errors.Is(err, wallet.ErrInsufficientFunds):

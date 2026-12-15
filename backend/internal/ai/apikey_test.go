@@ -32,6 +32,21 @@ func (s *fakeKeyStore) List(_ context.Context, userID string) ([]APIKey, error) 
 	return out, nil
 }
 
+func (s *fakeKeyStore) Update(_ context.Context, userID, id string, name *string, budget *int64) error {
+	k := s.keys[id]
+	if k.UserID != userID {
+		return nil
+	}
+	if name != nil {
+		k.Name = *name
+	}
+	if budget != nil {
+		k.Budget = *budget
+	}
+	s.keys[id] = k
+	return nil
+}
+
 func (s *fakeKeyStore) Revoke(_ context.Context, userID, id string) error {
 	k := s.keys[id]
 	if k.UserID != userID {
@@ -62,9 +77,9 @@ func (s *fakeKeyStore) Touch(_ context.Context, id string) error {
 
 func TestAPIKeyCreateAndAuthenticate(t *testing.T) {
 	store := newFakeKeyStore()
-	svc := NewAPIKeyService(store)
+	svc := NewAPIKeyService(store, nil, 0)
 
-	key, rec, err := svc.Create(context.Background(), "u1", "laptop")
+	key, rec, err := svc.Create(context.Background(), "u1", "laptop", 50_000)
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -74,30 +89,44 @@ func TestAPIKeyCreateAndAuthenticate(t *testing.T) {
 	if store.hashes[rec.ID] == key {
 		t.Fatal("plaintext key stored")
 	}
-	got, err := svc.Authenticate(context.Background(), key)
-	if err != nil || got != "u1" {
-		t.Fatalf("authenticate: user=%q err=%v", got, err)
+	if rec.Budget != 50_000 {
+		t.Fatalf("budget=%d", rec.Budget)
 	}
-	if _, err := svc.Authenticate(context.Background(), "rl_invalid"); err == nil {
+	got, gotKey, err := svc.Authenticate(context.Background(), key)
+	if err != nil || got != "u1" || gotKey.ID != rec.ID {
+		t.Fatalf("authenticate: user=%q key=%q err=%v", got, gotKey.ID, err)
+	}
+	if _, _, err := svc.Authenticate(context.Background(), "rl_invalid"); err == nil {
 		t.Fatal("invalid key accepted")
 	}
 }
 
-func TestAPIKeyRevoke(t *testing.T) {
+func TestAPIKeyUpdateAndRevoke(t *testing.T) {
 	store := newFakeKeyStore()
-	svc := NewAPIKeyService(store)
-	key, rec, _ := svc.Create(context.Background(), "u1", "old")
+	svc := NewAPIKeyService(store, nil, 0)
+	key, rec, _ := svc.Create(context.Background(), "u1", "old", 0)
+
+	name, budget := "new name", int64(10_000)
+	if err := svc.Update(context.Background(), "u1", rec.ID, &name, &budget); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.keys[rec.ID]; got.Name != "new name" || got.Budget != 10_000 {
+		t.Fatalf("update not applied: %+v", got)
+	}
 	if err := svc.Revoke(context.Background(), "u1", rec.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Authenticate(context.Background(), key); err == nil {
+	if _, _, err := svc.Authenticate(context.Background(), key); err == nil {
 		t.Fatal("revoked key accepted")
 	}
 }
 
 func TestAPIKeyCreateValidation(t *testing.T) {
-	svc := NewAPIKeyService(newFakeKeyStore())
-	if _, _, err := svc.Create(context.Background(), "u1", "  "); err != ErrAPIKeyName {
+	svc := NewAPIKeyService(newFakeKeyStore(), nil, 0)
+	if _, _, err := svc.Create(context.Background(), "u1", "  ", 0); err != ErrAPIKeyName {
 		t.Fatalf("want ErrAPIKeyName, got %v", err)
+	}
+	if _, _, err := svc.Create(context.Background(), "u1", "x", -1); err == nil {
+		t.Fatal("negative budget accepted")
 	}
 }

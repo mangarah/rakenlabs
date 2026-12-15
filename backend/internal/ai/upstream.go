@@ -25,7 +25,7 @@ func NewOpenAICompat(baseURL, apiKey string, timeout time.Duration) *OpenAICompa
 	}
 }
 
-func (o *OpenAICompat) Complete(ctx context.Context, model, prompt string, maxTokens int) (string, int64, error) {
+func (o *OpenAICompat) Complete(ctx context.Context, model, prompt string, maxTokens int) (string, int64, int64, error) {
 	body, _ := json.Marshal(map[string]any{
 		"model": model,
 		"messages": []map[string]string{
@@ -35,7 +35,7 @@ func (o *OpenAICompat) Complete(ctx context.Context, model, prompt string, maxTo
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, o.BaseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
-		return "", 0, err
+		return "", 0, 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if o.APIKey != "" {
@@ -43,11 +43,11 @@ func (o *OpenAICompat) Complete(ctx context.Context, model, prompt string, maxTo
 	}
 	res, err := o.Client.Do(req)
 	if err != nil {
-		return "", 0, err
+		return "", 0, 0, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return "", 0, fmt.Errorf("upstream status %d", res.StatusCode)
+		return "", 0, 0, fmt.Errorf("upstream status %d", res.StatusCode)
 	}
 	var out struct {
 		Choices []struct {
@@ -56,14 +56,20 @@ func (o *OpenAICompat) Complete(ctx context.Context, model, prompt string, maxTo
 			} `json:"message"`
 		} `json:"choices"`
 		Usage struct {
-			TotalTokens int64 `json:"total_tokens"`
+			PromptTokens     int64 `json:"prompt_tokens"`
+			CompletionTokens int64 `json:"completion_tokens"`
+			TotalTokens      int64 `json:"total_tokens"`
 		} `json:"usage"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
-		return "", 0, err
+		return "", 0, 0, err
 	}
 	if len(out.Choices) == 0 {
-		return "", 0, fmt.Errorf("upstream returned no choices")
+		return "", 0, 0, fmt.Errorf("upstream returned no choices")
 	}
-	return out.Choices[0].Message.Content, out.Usage.TotalTokens, nil
+	input, outputTokens := out.Usage.PromptTokens, out.Usage.CompletionTokens
+	if input+outputTokens == 0 {
+		input, outputTokens = out.Usage.TotalTokens, 0
+	}
+	return out.Choices[0].Message.Content, input, outputTokens, nil
 }

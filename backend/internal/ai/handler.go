@@ -3,6 +3,7 @@ package ai
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -59,4 +60,38 @@ func (h *Handler) Usage(c *fiber.Ctx) error {
 		return httpx.Internal(c, "gagal mengambil riwayat pemakaian AI")
 	}
 	return c.JSON(items)
+}
+
+// UsageSummary groups usage by day/model/key for the Usage tab.
+func (h *Handler) UsageSummary(c *fiber.Ctx) error {
+	groupBy := c.Query("group_by", "day")
+	if groupBy != "day" && groupBy != "model" && groupBy != "key" {
+		return httpx.BadRequest(c, "group_by harus day, model, atau key")
+	}
+	from, to := c.Query("from"), c.Query("to")
+	for _, d := range []string{from, to} {
+		if d == "" {
+			continue
+		}
+		if _, err := time.Parse("2006-01-02", d); err != nil {
+			return httpx.BadRequest(c, "format tanggal harus YYYY-MM-DD")
+		}
+	}
+	items, err := h.svc.Summary(c.Context(), httpx.UserID(c), groupBy, from, to)
+	if err != nil {
+		return httpx.Internal(c, "gagal mengambil ringkasan pemakaian")
+	}
+	var totalCost, totalUnits int64
+	for _, it := range items {
+		totalCost += it.Cost
+		totalUnits += it.UnitsUsed
+	}
+	return c.JSON(fiber.Map{
+		"group_by":    groupBy,
+		"from":        from,
+		"to":          to,
+		"total_cost":  totalCost,
+		"total_units": totalUnits,
+		"items":       items,
+	})
 }

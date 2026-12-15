@@ -16,24 +16,28 @@ var (
 )
 
 type Container struct {
-	ID         string     `json:"id"`
-	UserID     string     `json:"user_id"`
-	Name       string     `json:"name"`
-	Image      string     `json:"image"`
-	Status     string     `json:"status"`
-	CPULimit   float64    `json:"cpu_limit"`
-	MemLimitMB int        `json:"mem_limit_mb"`
-	Subdomain  string     `json:"subdomain"`
-	HourlyCost int64      `json:"hourly_cost"`
-	StartedAt  *time.Time `json:"started_at"`
-	StoppedAt  *time.Time `json:"stopped_at"`
+	ID         string            `json:"id"`
+	UserID     string            `json:"-"`
+	Name       string            `json:"name"`
+	Image      string            `json:"image"`
+	Status     string            `json:"status"`
+	CPULimit   float64           `json:"cpu_limit"`
+	MemLimitMB int               `json:"mem_limit_mb"`
+	Subdomain  string            `json:"subdomain"`
+	HourlyCost int64             `json:"hourly_cost"`
+	Env        map[string]string `json:"env"`
+	Port       int               `json:"port"`
+	StartedAt  *time.Time        `json:"started_at"`
+	StoppedAt  *time.Time        `json:"stopped_at"`
 }
 
 type DeployRequest struct {
-	Name       string  `json:"name"`
-	Image      string  `json:"image"`
-	CPULimit   float64 `json:"cpu_limit"`
-	MemLimitMB int     `json:"mem_limit_mb"`
+	Name       string            `json:"name"`
+	Image      string            `json:"image"`
+	CPULimit   float64           `json:"cpu_limit"`
+	MemLimitMB int               `json:"mem_limit_mb"`
+	Env        map[string]string `json:"env"`
+	Port       int               `json:"port"`
 }
 
 // Spec is the runtime independent description of a container to create.
@@ -45,6 +49,8 @@ type Spec struct {
 	MemLimitMB int
 	PidsLimit  int
 	Network    string
+	Env        []string
+	Port       int
 	Labels     map[string]string
 }
 
@@ -53,6 +59,7 @@ type Runtime interface {
 	Create(ctx context.Context, spec Spec) error
 	Start(ctx context.Context, name string) error
 	Stop(ctx context.Context, name string) error
+	Restart(ctx context.Context, name string) error
 	Remove(ctx context.Context, name string) error
 	Inspect(ctx context.Context, name string) (running bool, err error)
 	Logs(ctx context.Context, name string, follow bool) (io.ReadCloser, error)

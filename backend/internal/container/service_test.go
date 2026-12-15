@@ -115,6 +115,11 @@ func (r *fakeRuntime) Stop(_ context.Context, name string) error {
 	r.running = false
 	return nil
 }
+func (r *fakeRuntime) Restart(_ context.Context, name string) error {
+	r.started = append(r.started, name)
+	r.running = true
+	return nil
+}
 func (r *fakeRuntime) Remove(_ context.Context, name string) error {
 	r.removed = append(r.removed, name)
 	return nil
@@ -171,6 +176,9 @@ func TestDeployCreatesAndStartsContainer(t *testing.T) {
 	}
 	if rt.created[0].Labels["traefik.http.routers."+c.ID+".tls.certresolver"] != "le" {
 		t.Fatal("TLS certresolver label missing")
+	}
+	if c.Port != 80 || rt.created[0].Port != 80 {
+		t.Fatalf("port=%d spec=%d, want 80", c.Port, rt.created[0].Port)
 	}
 	if !strings.HasSuffix(c.Subdomain, ".example.test") {
 		t.Fatalf("subdomain %q is not a full hostname", c.Subdomain)

@@ -35,3 +35,23 @@ func UserID(c *fiber.Ctx) string {
 	id, _ := c.Locals(UserIDKey).(string)
 	return id
 }
+
+const (
+	APIKeyIDKey     = "api_key_id"
+	APIKeyBudgetKey = "api_key_budget"
+)
+
+func SetAPIKey(c *fiber.Ctx, id string, budget int64) {
+	c.Locals(APIKeyIDKey, id)
+	c.Locals(APIKeyBudgetKey, budget)
+}
+
+func APIKeyID(c *fiber.Ctx) string {
+	id, _ := c.Locals(APIKeyIDKey).(string)
+	return id
+}
+
+func APIKeyBudget(c *fiber.Ctx) int64 {
+	budget, _ := c.Locals(APIKeyBudgetKey).(int64)
+	return budget
+}

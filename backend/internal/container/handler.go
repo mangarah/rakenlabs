@@ -70,6 +70,14 @@ func (h *Handler) Start(c *fiber.Ctx) error {
 	return c.JSON(item)
 }
 
+func (h *Handler) Restart(c *fiber.Ctx) error {
+	item, err := h.svc.Restart(c.Context(), httpx.UserID(c), c.Params("id"))
+	if err != nil {
+		return h.fail(c, err)
+	}
+	return c.JSON(item)
+}
+
 func (h *Handler) Delete(c *fiber.Ctx) error {
 	if err := h.svc.Delete(c.Context(), httpx.UserID(c), c.Params("id")); err != nil {
 		return h.fail(c, err)

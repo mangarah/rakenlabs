@@ -6,13 +6,17 @@ import (
 	"io"
 	"math"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
 )
 
-var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,30}$`)
+var (
+	namePattern   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,30}$`)
+	envKeyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+)
 
 type Service struct {
 	store  Store
@@ -40,6 +44,15 @@ func (s *Service) Deploy(ctx context.Context, userID string, req DeployRequest) 
 	if req.MemLimitMB < 64 || req.MemLimitMB > 4096 {
 		return Container{}, fmt.Errorf("%w: mem_limit_mb harus 64-4096", ErrValidation)
 	}
+	if req.Port == 0 {
+		req.Port = s.cfg.AppPort
+	}
+	if req.Port < 1 || req.Port > 65535 {
+		return Container{}, fmt.Errorf("%w: port harus 1-65535", ErrValidation)
+	}
+	if err := validateEnv(req.Env); err != nil {
+		return Container{}, err
+	}
 	if s.rt == nil {
 		return Container{}, ErrRuntime
 	}
@@ -64,6 +77,8 @@ func (s *Service) Deploy(ctx context.Context, userID string, req DeployRequest) 
 		MemLimitMB: req.MemLimitMB,
 		Subdomain:  name + "-" + id[:8] + "." + s.cfg.Domain,
 		HourlyCost: cost,
+		Env:        req.Env,
+		Port:       req.Port,
 	}
 	if err := s.store.Create(ctx, c); err != nil {
 		return Container{}, err
@@ -81,6 +96,8 @@ func (s *Service) Deploy(ctx context.Context, userID string, req DeployRequest) 
 		MemLimitMB: req.MemLimitMB,
 		PidsLimit:  256,
 		Network:    s.cfg.Network,
+		Env:        envList(req.Env),
+		Port:       c.Port,
 		Labels:     s.labels(c),
 	}
 	if err := s.rt.Create(ctx, spec); err != nil {
@@ -165,6 +182,30 @@ func (s *Service) Start(ctx context.Context, userID, id string) (Container, erro
 	return s.store.Get(ctx, userID, id)
 }
 
+func (s *Service) Restart(ctx context.Context, userID, id string) (Container, error) {
+	c, err := s.store.Get(ctx, userID, id)
+	if err != nil {
+		return Container{}, err
+	}
+	if s.rt == nil {
+		return Container{}, ErrRuntime
+	}
+	balance, err := s.wallet.Balance(ctx, userID)
+	if err != nil {
+		return Container{}, err
+	}
+	if balance < c.HourlyCost*s.cfg.MinBalanceHours {
+		return Container{}, ErrInsufficientFunds
+	}
+	if err := s.rt.Restart(ctx, dockerName(c.ID)); err != nil {
+		return Container{}, fmt.Errorf("%w: %v", ErrRuntime, err)
+	}
+	if err := s.store.SetStatus(ctx, userID, id, "running"); err != nil {
+		return Container{}, err
+	}
+	return s.store.Get(ctx, userID, id)
+}
+
 func (s *Service) Delete(ctx context.Context, userID, id string) error {
 	c, err := s.store.Get(ctx, userID, id)
 	if err != nil {
@@ -204,6 +245,34 @@ func (s *Service) StopBySystem(ctx context.Context, c Container) error {
 	return stopErr
 }
 
+func validateEnv(env map[string]string) error {
+	if len(env) > 32 {
+		return fmt.Errorf("%w: maksimal 32 env", ErrValidation)
+	}
+	for k, v := range env {
+		if !envKeyPattern.MatchString(k) {
+			return fmt.Errorf("%w: nama env %q tidak valid", ErrValidation, k)
+		}
+		if len(v) > 4096 {
+			return fmt.Errorf("%w: nilai env %s terlalu panjang", ErrValidation, k)
+		}
+	}
+	return nil
+}
+
+func envList(env map[string]string) []string {
+	keys := make([]string, 0, len(env))
+	for k := range env {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, k+"="+env[k])
+	}
+	return out
+}
+
 func (s *Service) hourlyCost(cpu float64, memMB int) int64 {
 	cost := int64(math.Ceil(cpu*float64(s.cfg.CPURatePerHour))) + int64(memMB)*s.cfg.MemRatePerMBHour
 	if cost < 1 {
@@ -233,7 +302,7 @@ func (s *Service) labels(c Container) map[string]string {
 		"traefik.enable":                                                "true",
 		"traefik.http.routers." + router + ".rule":                      fmt.Sprintf("Host(`%s`)", c.Subdomain),
 		"traefik.http.routers." + router + ".entrypoints":               entrypoint,
-		"traefik.http.services." + router + ".loadbalancer.server.port": strconv.Itoa(s.cfg.AppPort),
+		"traefik.http.services." + router + ".loadbalancer.server.port": strconv.Itoa(c.Port),
 	}
 	if s.cfg.CertResolver != "" {
 		labels["traefik.http.routers."+router+".tls.certresolver"] = s.cfg.CertResolver

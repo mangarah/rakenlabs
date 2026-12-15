@@ -37,7 +37,29 @@ func (s *Service) Usage(ctx context.Context, userID string) ([]Usage, error) {
 	return s.store.ListUsage(ctx, userID)
 }
 
+func (s *Service) Summary(ctx context.Context, userID, groupBy, from, to string) ([]UsageBucket, error) {
+	return s.store.Summary(ctx, userID, groupBy, from, to)
+}
+
+func (s *Service) KeySpent(ctx context.Context, keyID string) (int64, error) {
+	return s.store.KeySpent(ctx, keyID)
+}
+
+func (s *Service) Balance(ctx context.Context, userID string) (int64, error) {
+	return s.wallet.Balance(ctx, userID)
+}
+
 func (s *Service) Complete(ctx context.Context, userID, productID, prompt string) (Completion, error) {
+	return s.complete(ctx, userID, productID, prompt, "")
+}
+
+// CompleteWithKey is the gateway path: usage is attributed to the API key so
+// per-key budgets can be enforced.
+func (s *Service) CompleteWithKey(ctx context.Context, userID, productID, prompt, apiKeyID string) (Completion, error) {
+	return s.complete(ctx, userID, productID, prompt, apiKeyID)
+}
+
+func (s *Service) complete(ctx context.Context, userID, productID, prompt, apiKeyID string) (Completion, error) {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" || utf8.RuneCountInString(prompt) > maxPromptRunes {
 		return Completion{}, fmt.Errorf("%w: prompt wajib diisi (maks %d karakter)", ErrValidation, maxPromptRunes)
@@ -64,17 +86,17 @@ func (s *Service) Complete(ctx context.Context, userID, productID, prompt string
 		return Completion{}, wallet.ErrInsufficientFunds
 	}
 
-	output, tokens, err := s.upstream.Complete(ctx, product.Provider, prompt, 1024)
+	output, inputTokens, outputTokens, err := s.upstream.Complete(ctx, product.Provider, prompt, 1024)
 	if err != nil {
 		return Completion{}, fmt.Errorf("%w: %v", ErrUpstream, err)
 	}
-	if tokens <= 0 {
-		tokens = int64(math.Ceil(float64(utf8.RuneCountInString(prompt)) / 4))
-		if tokens < 1 {
-			tokens = 1
-		}
+	if inputTokens <= 0 && outputTokens <= 0 {
+		inputTokens = estimateTokens(prompt)
+		outputTokens = estimateTokens(output)
+	} else if inputTokens <= 0 {
+		inputTokens = estimateTokens(prompt)
 	}
-	cost := costFor(product, tokens)
+	cost := costFor(product, inputTokens, outputTokens)
 	requestID := uuid.NewString()
 
 	if _, err := s.wallet.Debit(ctx, userID, cost, "ai_usage", requestID); err != nil {
@@ -84,25 +106,54 @@ func (s *Service) Complete(ctx context.Context, userID, productID, prompt string
 		return Completion{}, err
 	}
 	usage := Usage{
-		ID:          uuid.NewString(),
-		UserID:      userID,
-		AiProductID: product.ID,
-		UnitsUsed:   tokens,
-		Cost:        cost,
-		RequestID:   requestID,
+		ID:           uuid.NewString(),
+		UserID:       userID,
+		AiProductID:  product.ID,
+		UnitsUsed:    inputTokens + outputTokens,
+		InputTokens:  inputTokens,
+		OutputTokens: outputTokens,
+		Cost:         cost,
+		RequestID:    requestID,
+	}
+	if apiKeyID != "" {
+		usage.ApiKeyID = &apiKeyID
 	}
 	if err := s.store.InsertUsage(ctx, usage); err != nil {
 		// Do not keep money for a request that was not recorded.
 		_, _ = s.wallet.Credit(ctx, userID, cost, "refund", "refund:"+requestID)
 		return Completion{}, err
 	}
-	return Completion{RequestID: requestID, Output: output, UnitsUsed: tokens, Cost: cost}, nil
+	return Completion{
+		RequestID:    requestID,
+		Output:       output,
+		UnitsUsed:    inputTokens + outputTokens,
+		InputTokens:  inputTokens,
+		OutputTokens: outputTokens,
+		Cost:         cost,
+	}, nil
 }
 
-func costFor(p Product, units int64) int64 {
-	cost := int64(math.Ceil(float64(units) * float64(p.PricePerUnit) / 1000))
+// costFor uses per-million input/output prices when configured, otherwise the
+// legacy per-1k unit price.
+func costFor(p Product, inputTokens, outputTokens int64) int64 {
+	var cost int64
+	if p.InputPricePerMillion > 0 || p.OutputPricePerMillion > 0 {
+		cost = int64(math.Ceil(
+			float64(inputTokens)*float64(p.InputPricePerMillion)/1_000_000 +
+				float64(outputTokens)*float64(p.OutputPricePerMillion)/1_000_000))
+	} else {
+		cost = int64(math.Ceil(float64(inputTokens+outputTokens) * float64(p.PricePerUnit) / 1000))
+	}
 	if cost < 1 {
 		cost = 1
 	}
 	return cost
+}
+
+func estimateTokens(text string) int64 {
+	n := int64(math.Ceil(float64(utf8.RuneCountInString(text)) / 4))
+	if n < 1 {
+		n = 1
+	}
+	return n
 }

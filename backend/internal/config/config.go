@@ -41,10 +41,11 @@ type Config struct {
 	BillingInterval       time.Duration
 	MinBalanceHours       int64
 
-	AIBaseURL string
-	AIAPIKey  string
-	AIModel   string
-	AITimeout time.Duration
+	AIBaseURL   string
+	AIAPIKey    string
+	AIModel     string
+	AITimeout   time.Duration
+	AIRateLimit int
 }
 
 func Load() Config {
@@ -74,10 +75,11 @@ func Load() Config {
 		BillingInterval:       time.Duration(envInt("BILLING_INTERVAL_MINUTES", 15)) * time.Minute,
 		MinBalanceHours:       int64(envInt("MIN_BALANCE_HOURS", 1)),
 
-		AIBaseURL: strings.TrimRight(env("AI_BASE_URL", ""), "/"),
-		AIAPIKey:  env("AI_API_KEY", ""),
-		AIModel:   env("AI_MODEL", "gpt-4o-mini"),
-		AITimeout: envDuration("AI_TIMEOUT", 60*time.Second),
+		AIBaseURL:   strings.TrimRight(env("AI_BASE_URL", ""), "/"),
+		AIAPIKey:    env("AI_API_KEY", ""),
+		AIModel:     env("AI_MODEL", "gpt-4o-mini"),
+		AITimeout:   envDuration("AI_TIMEOUT", 60*time.Second),
+		AIRateLimit: envInt("AI_RATE_LIMIT_PER_MIN", 60),
 	}
 	// A missing Midtrans key means no sandbox account is wired up yet; fall back
 	// to a local mock so the topup flow stays demoable.

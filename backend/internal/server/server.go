@@ -34,7 +34,7 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 		AllowOrigins:     strings.Join(cfg.AllowedOrigins, ","),
 		AllowCredentials: true,
 		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
-		AllowMethods:     "GET, POST, DELETE, OPTIONS",
+		AllowMethods:     "GET, POST, PATCH, DELETE, OPTIONS",
 	}))
 	// Must be before auth so a cross-site request never reaches a handler with
 	// the victim's cookie.
@@ -105,14 +105,15 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	}
 	aiSvc := ai.NewService(ai.NewRepo(db), walletSvc, upstream)
 	aiHandler := ai.NewHandler(aiSvc)
-	apiKeySvc := ai.NewAPIKeyService(ai.NewAPIKeyRepo(db))
+	apiKeySvc := ai.NewAPIKeyService(ai.NewAPIKeyRepo(db), rdb, cfg.AIRateLimit)
 	apiKeyHandler := ai.NewAPIKeyHandler(apiKeySvc)
 	chatHandler := ai.NewChatHandler(ai.NewChatService(ai.NewChatRepo(db), aiSvc))
-	openAIHandler := ai.NewOpenAIHandler(aiSvc)
+	openAIHandler := ai.NewOpenAIHandler(aiSvc, cfg.AIRateLimit)
 
 	// OpenAI-compatible endpoints authenticated with an API key. Registered
 	// before the cookie-auth group below, whose empty prefix would otherwise
 	// run the JWT middleware on these routes too.
+	app.Get("/v1/me", apiKeySvc.Middleware(), openAIHandler.Me)
 	app.Get("/v1/models", apiKeySvc.Middleware(), openAIHandler.Models)
 	app.Post("/v1/chat/completions", apiKeySvc.Middleware(), openAIHandler.ChatCompletions)
 
@@ -127,6 +128,7 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	guarded.Get("/containers/:id", containerHandler.Get)
 	guarded.Post("/containers/:id/stop", containerHandler.Stop)
 	guarded.Post("/containers/:id/start", containerHandler.Start)
+	guarded.Post("/containers/:id/restart", containerHandler.Restart)
 	guarded.Delete("/containers/:id", containerHandler.Delete)
 	guarded.Get("/containers/:id/logs",
 		func(c *fiber.Ctx) error {
@@ -144,6 +146,7 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 	guarded.Get("/ai/products", aiHandler.Products)
 	guarded.Post("/ai/:product_id/complete", aiHandler.Complete)
 	guarded.Get("/ai/usage", aiHandler.Usage)
+	guarded.Get("/ai/usage/summary", aiHandler.UsageSummary)
 
 	guarded.Get("/ai/chats", chatHandler.List)
 	guarded.Post("/ai/chats", chatHandler.Create)
@@ -153,6 +156,7 @@ func New(cfg config.Config, db *pgxpool.Pool, rdb *redis.Client) *fiber.App {
 
 	guarded.Get("/api-keys", apiKeyHandler.List)
 	guarded.Post("/api-keys", apiKeyHandler.Create)
+	guarded.Patch("/api-keys/:id", apiKeyHandler.Update)
 	guarded.Delete("/api-keys/:id", apiKeyHandler.Revoke)
 
 	return app
